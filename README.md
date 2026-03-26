@@ -40,8 +40,6 @@ A Facebook-like social network built with Go, Next.js, and SQLite.
 - [Docker](#docker)
   - [Backend Container](#backend-container)
   - [Frontend Container](#frontend-container)
-- [Contributing](#contributing)
-- [Authors](#authors)
 
 ---
 
