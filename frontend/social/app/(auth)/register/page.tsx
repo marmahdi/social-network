@@ -1,7 +1,11 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import PasswordInput from "@/components/auth/passInput";
 
 export default function Register() {
+  const router = useRouter();
+
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -13,9 +17,21 @@ export default function Register() {
     avatar: null as File | null, // ✅ added here
   });
 
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
   const handleChange = (e: any) => {
-    const key = e.target.placeholder?.toLowerCase().replace(/ /g, "_");
-    setForm({ ...form, [key]: e.target.value });
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    setErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors[name];
+      return newErrors;
+    });
   };
 
   const handleSubmit = async (e: any) => {
@@ -39,6 +55,14 @@ export default function Register() {
       });
 
       const data = await res.json();
+      if (!res.ok) {
+        setErrors(data.errors || {});
+        return;
+      }
+
+      if (data.message === "User created") {
+        router.push("/login");
+      }
       console.log(data);
     } catch (err) {
       console.error(err);
@@ -47,13 +71,44 @@ export default function Register() {
 
   return (
     <>
-      <h2 className="login-title">Register</h2>
+      <h1 className="login-title">Create account</h1>
+      <p className="subtitle">Join the community today</p>
 
-      <form className="login-form" onSubmit={handleSubmit}>
-        <div className="input-group">
+      <form onSubmit={handleSubmit} className="form-scroll">
+        {/* Avatar */}
+        <div className="avatar-upload">
+          <label htmlFor="avatarInput" className="avatar-circle">
+            {form.avatar ? (
+              <img
+                src={URL.createObjectURL(form.avatar)}
+                alt="avatar"
+                className="avatar-preview"
+              />
+            ) : (
+              <div className="avatar-placeholder">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>{" "}
+              </div>
+            )}
+          </label>
+
           <input
+            id="avatarInput"
             type="file"
             accept="image/*"
+            hidden
             onChange={(e) =>
               setForm({
                 ...form,
@@ -61,45 +116,69 @@ export default function Register() {
               })
             }
           />
-        </div>
-        
-        <div className="input-group">
-          <input type="email" placeholder="email" onChange={handleChange} required />
+
+          <span className="avatar-hint">Optional</span>
         </div>
 
-        <div className="input-group">
-          <input type="password" placeholder="password" onChange={handleChange} required />
+        {/* First + Last name */}
+        <div className="row">
+          <div className="input-group">
+            <label>First Name *</label>
+            <input name="first_name" onChange={handleChange} />
+            {errors.first_name && <p className="error">{errors.first_name}</p>}
+          </div>
+
+          <div className="input-group">
+            <label>Last Name *</label>
+            <input name="last_name" onChange={handleChange} />
+            {errors.last_name && <p className="error">{errors.last_name}</p>}
+          </div>
         </div>
 
+        {/* Email */}
         <div className="input-group">
-          <input type="text" placeholder="first_name" onChange={handleChange} required />
+          <label>Email *</label>
+          <input name="email" onChange={handleChange} />
+          {errors.email && <p className="error">{errors.email}</p>}
         </div>
 
+        {/* Password */}
         <div className="input-group">
-          <input type="text" placeholder="last_name" onChange={handleChange} required />
+          <PasswordInput name="password" onChange={handleChange} />
+          {errors.password && <p className="error">{errors.password}</p>}
         </div>
 
+        {/* DOB */}
         <div className="input-group">
-          <input
-            type="date"
-            onChange={(e) =>
-              setForm({ ...form, date_of_birth: e.target.value })
-            }
-            required
-          />
+          <label>Date of Birth *</label>
+          <input type="date" name="date_of_birth" onChange={handleChange} />
+          {errors.date_of_birth && (
+            <p className="error">{errors.date_of_birth}</p>
+          )}
         </div>
 
+        {/* Nickname */}
         <div className="input-group">
-          <input type="text" placeholder="nickname" onChange={handleChange} />
+          <label>Nickname (optional)</label>
+          <input name="nickname" onChange={handleChange} />
+          {errors.nickname && <p className="error">{errors.nickname}</p>}
         </div>
 
+        {/* About */}
         <div className="input-group">
-          <textarea placeholder="about_me" onChange={handleChange}></textarea>
+          <label>About Me (optional)</label>
+          <textarea name="about_me" onChange={handleChange} />
         </div>
 
-        <button type="submit" className="btn-login">
+        {/* Submit */}
+        <button type="submit" className="btn-primary">
           Create Account
         </button>
+
+        <p className="switch">
+          Already have an account?{" "}
+          <span onClick={() => router.push("/login")}>Sign in</span>
+        </p>
       </form>
     </>
   );

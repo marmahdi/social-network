@@ -27,11 +27,13 @@ export default function AuthLayout({
 
       <main className="main-content">
         <section className="hero-section">
-          <h1 className="title">Welcome Back...</h1>
+          <h1 className="title">
+            Your world, <br></br><span className="highlight">connected!</span>
+          </h1>{" "}
           <p className="description">
-            The best solutions come from collaboration.
+            Share moments, discover communities, and build meaningful
+            connections with people who matter.
           </p>
-
           <div className="visuals">
             <img src="/images/square.png" className="shape shape-1" />
             <img src="/images/airpods1.png" className="shape shape-2" />
@@ -43,20 +45,20 @@ export default function AuthLayout({
           <div className="login-card">
             {/* 🔥 SWITCH TABS */}
             <div className="auth-switch">
-        <button
-          className={`auth-btn ${isLogin ? "active" : ""}`}
-          onClick={() => router.push("/login")}
-        >
-          Login
-        </button>
+              <button
+                className={`auth-btn ${isLogin ? "active" : ""}`}
+                onClick={() => router.push("/login")}
+              >
+                Login
+              </button>
 
-        <button
-          className={`auth-btn ${isRegister ? "active" : ""}`}
-          onClick={() => router.push("/register")}
-        >
-          Register
-        </button>
-      </div>
+              <button
+                className={`auth-btn ${isRegister ? "active" : ""}`}
+                onClick={() => router.push("/register")}
+              >
+                Register
+              </button>
+            </div>
 
             {children}
           </div>
