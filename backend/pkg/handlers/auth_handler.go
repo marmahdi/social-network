@@ -125,10 +125,10 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		defer file.Close()
 
 		// create uploads dir if not exists
-		os.MkdirAll("uploads", os.ModePerm)
+		os.MkdirAll("uploads/avatar", os.ModePerm)
 
 		filename := uuid.New().String() + "_" + handler.Filename
-		path := "uploads/" + filename
+		path := "uploads/avatar/" + filename
 
 		dst, err := os.Create(path)
 		if err == nil {

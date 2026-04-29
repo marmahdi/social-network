@@ -10,3 +10,10 @@ type Comment struct {
 	ImagePath *string   `json:"image_path,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type CommentWithUser struct {
+	Comment
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	AvatarPath *string `json:"avatar_path"`
+}
