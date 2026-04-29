@@ -1,8 +1,7 @@
 "use client";
 
-// import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import "../globals.css";
+import styles from "./auth.module.css";
 
 export default function AuthLayout({
   children,
@@ -16,50 +15,54 @@ export default function AuthLayout({
   const isRegister = pathname === "/register";
 
   return (
-    <div className="page-container">
-      <div className="bg-glow orb-1"></div>
-      <div className="bg-glow orb-2"></div>
-      <div className="bg-glow orb-3"></div>
+    <div className={styles.pageContainer}>
+      {/* Background orbs */}
+      <div className={`${styles.bgGlow} ${styles.orb1}`} />
+      <div className={`${styles.bgGlow} ${styles.orb2}`} />
+      <div className={`${styles.bgGlow} ${styles.orb3}`} />
 
-      {/* <nav className="navbar">
-        <div className="logo">ONNA</div>
-      </nav> */}
+      <main className={styles.mainContent}>
+        {/* LEFT HERO SECTION */}
+        <section className={styles.heroSection}>
+          <h1 className={styles.title}>
+            Your world, <br />
+            <span className={styles.highlight}>connected!</span>
+          </h1>
 
-      <main className="main-content">
-        <section className="hero-section">
-          <h1 className="title">
-            Your world, <br></br><span className="highlight">connected!</span>
-          </h1>{" "}
-          <p className="description">
+          <p className={styles.description}>
             Share moments, discover communities, and build meaningful
             connections with people who matter.
           </p>
-          <div className="visuals">
-            <img src="/images/square.png" className="shape shape-1" />
-            <img src="/images/airpods1.png" className="shape shape-2" />
-            <img src="/images/airpods2.png" className="shape shape-3" />
+
+          <div className={styles.visuals}>
+            <img src="/images/square.png" className={`${styles.shape} ${styles.shape1}`} />
+            <img src="/images/airpods1.png" className={`${styles.shape} ${styles.shape2}`} />
+            <img src="/images/airpods2.png" className={`${styles.shape} ${styles.shape3}`} />
           </div>
         </section>
 
-        <section className="login-section">
-          <div className="login-card">
-            {/* 🔥 SWITCH TABS */}
-            <div className="auth-switch">
+        {/* RIGHT AUTH SECTION */}
+        <section className={styles.loginSection}>
+          <div className={styles.loginCard}>
+
+            {/* SWITCH BUTTONS */}
+            <div className={styles.authSwitch}>
               <button
-                className={`auth-btn ${isLogin ? "active" : ""}`}
+                className={`${styles.authBtn} ${isLogin ? styles.active : ""}`}
                 onClick={() => router.push("/login")}
               >
                 Login
               </button>
 
               <button
-                className={`auth-btn ${isRegister ? "active" : ""}`}
+                className={`${styles.authBtn} ${isRegister ? styles.active : ""}`}
                 onClick={() => router.push("/register")}
               >
                 Register
               </button>
             </div>
 
+            {/* PAGE CONTENT */}
             {children}
           </div>
         </section>

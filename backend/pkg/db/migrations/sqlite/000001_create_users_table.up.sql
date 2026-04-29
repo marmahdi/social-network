@@ -1,12 +1,12 @@
 CREATE TABLE users (
-    id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
-    first_name TEXT,
-    last_name TEXT,
-    date_of_birth DATE,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    date_of_birth DATE NOT NULL,
     avatar_path TEXT,
-    nickname TEXT,
+    nickname TEXT UNIQUE,
     about_me TEXT,
     is_public BOOLEAN DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

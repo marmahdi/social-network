@@ -1,0 +1,182 @@
+/* :root {
+  --bg-dark: #0f191a;
+  --card-bg: #162525;
+  --panel-bg: #132e2f;
+  --border-color: #243434;
+
+  --text-main: #ffffff;
+  --text-muted: #8ba1a1;
+
+  --accent-teal: #31c4bf;
+  --accent-purple: #7153c6;
+} */
+
+/* =========================
+   CONTAINER
+========================= */
+.containerCreate {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* =========================
+   HEADER
+========================= */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  position: relative;
+}
+
+.backButton {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: #8b9a9f;
+  transition: 0.2s;
+}
+
+.backButton:hover {
+  color: #ffffff;
+}
+
+.pageTitle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 20px;
+  font-weight: 600;
+  color: #4dd4ac;
+}
+
+/* =========================
+   CONTENT
+========================= */
+.contentWrapper {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+/* =========================
+   POST BOX
+========================= */
+.postBox {
+  width: 100%;
+  max-width: 850px;
+  background-color: #132328;
+  border: 1px solid #1e3438;
+  border-radius: 16px;
+  padding: 25px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* =========================
+   USER INFO
+========================= */
+.userInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.avatarFallback {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.avatarImg {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.userName {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.sharingScope {
+  font-size: 13px;
+  color: #8b9a9f;
+}
+
+/* =========================
+   INPUTS
+========================= */
+.titleInput {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 22px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.postInput {
+  width: 100%;
+  min-height: 250px;
+  background: transparent;
+  border: none;
+  color: #8b9a9f;
+  font-size: 16px;
+  resize: none;
+  outline: none;
+  margin-bottom: 20px;
+}
+
+/* =========================
+   ACTIONS
+========================= */
+.postActions {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #1e3438;
+  padding-top: 15px;
+}
+
+.charCount {
+  font-size: 13px;
+  color: #5a6a6f;
+}
+
+.error {
+  color: red;
+  font-weight: 600;
+}
+
+/* =========================
+   BUTTON
+========================= */
+.shareButtonWrapper {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.shareButton {
+  width: 100%;
+  max-width: 850px;
+  padding: 18px;
+  background: linear-gradient(90deg, #4dd4ac 0%, #667eea 100%);
+  border: none;
+  border-radius: 12px;
+  color: black;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}

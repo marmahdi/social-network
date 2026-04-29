@@ -15,6 +15,10 @@ import (
 
 var DB *sql.DB
 
+func GetDB() *sql.DB {
+	return DB
+}
+
 func InitDB(dbPath string) (*sql.DB, error) {
     var err error
     DB, err = sql.Open("sqlite3", dbPath)

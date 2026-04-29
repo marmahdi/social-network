@@ -1,7 +1,7 @@
 CREATE TABLE group_members (
     id TEXT PRIMARY KEY,
     group_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
     status TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,

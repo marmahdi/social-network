@@ -1,7 +1,8 @@
 CREATE TABLE posts (
     id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
     group_id TEXT,
+    title TEXT,
     content TEXT,
     image_path TEXT,
     privacy TEXT,

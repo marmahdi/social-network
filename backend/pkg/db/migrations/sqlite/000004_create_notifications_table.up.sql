@@ -1,6 +1,6 @@
 CREATE TABLE notifications (
     id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
     actor_id TEXT,
     type TEXT,
     reference_id TEXT,

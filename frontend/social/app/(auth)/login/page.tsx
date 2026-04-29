@@ -1,8 +1,12 @@
 "use client";
+
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/auth/passInput";
+import styles from "../auth.module.css";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [error, setError] = useState("");
 
   const [form, setForm] = useState({
@@ -13,7 +17,7 @@ export default function LoginPage() {
   const handleChange = (e: any) => {
     const { name, value } = e.target;
 
-    setError(""); // clear error while typing
+    setError("");
 
     setForm((prev) => ({
       ...prev,
@@ -23,8 +27,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: any) => {
     e.preventDefault();
-
-    setError(""); // reset previous error
+    setError("");
 
     try {
       const res = await fetch("http://localhost:8080/api/login", {
@@ -36,27 +39,34 @@ export default function LoginPage() {
         body: JSON.stringify(form),
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        // ❌ backend returned error
-        setError(data.error || "Something went wrong");
+        const data = await res.json();
+        setError(data.error || "Login failed");
         return;
       }
 
-      // ✅ success
-      console.log("You are logged!");
-    } catch (err) {
+      const sessionRes = await fetch("http://localhost:8080/api/session", {
+        method: "GET",
+        credentials: "include",
+      });
+
+      if (!sessionRes.ok) {
+        setError("Session validation failed");
+        return;
+      }
+
+      router.push("/feed");
+    } catch {
       setError("Network error");
     }
   };
 
   return (
-    <div className="auth-content">
-      <h1 className="login-title">Welcom Back</h1>
+    <div className={styles.authContent}>
+      <h1 className={styles.loginTitle}>Welcome Back</h1>
 
-      <form className="login-form" onSubmit={handleSubmit}>
-        <div className="input-group">
+      <form className={styles.loginForm} onSubmit={handleSubmit}>
+        <div className={styles.inputGroup}>
           <label>Email or Nickname *</label>
           <input
             type="text"
@@ -67,16 +77,13 @@ export default function LoginPage() {
           />
         </div>
 
-        <div className="input-group">
-          <PasswordInput
-            name="password"
-            onChange={handleChange}
-          />
+        <div className={styles.inputGroup}>
+          <PasswordInput name="password" onChange={handleChange} />
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className={styles.errorText}>{error}</p>}
 
-        <button type="submit" className="btn-login">
+        <button type="submit" className={styles.btnLogin}>
           Login
         </button>
       </form>

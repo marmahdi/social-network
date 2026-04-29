@@ -13,7 +13,7 @@ type Group struct {
 type GroupMember struct {
 	ID        string    `json:"id"`
 	GroupID   string    `json:"group_id"`
-	UserID    string    `json:"user_id"`
+	UserID    int64    `json:"user_id"`
 	Status    *string   `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -31,7 +31,7 @@ type GroupEvent struct {
 type EventResponse struct {
 	ID        string    `json:"id"`
 	EventID   string    `json:"event_id"`
-	UserID    string    `json:"user_id"`
+	UserID    int64    `json:"user_id"`
 	Response  *string   `json:"response"`
 	CreatedAt time.Time `json:"created_at"`
 }

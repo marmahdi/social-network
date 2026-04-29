@@ -1,20 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import styles from "@/app/(auth)/auth.module.css"; // ✅ import module
 
 type Props = {
   name: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
-export default function PasswordInput({ name, onChange}: Props) {
+export default function PasswordInput({ name, onChange }: Props) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="input-group">
+    <div className={styles.inputGroup}>
       <label>Password *</label>
 
-      <div className="password-wrapper">
+      <div className={styles.passwordWrapper}>
         <input
           type={showPassword ? "text" : "password"}
           name={name}
@@ -22,13 +23,12 @@ export default function PasswordInput({ name, onChange}: Props) {
         />
 
         <span
-          className="password-icon"
+          className={styles.passwordIcon}
           onClick={() => setShowPassword((p) => !p)}
         >
           {showPassword ? <EyeIcon /> : <EyeOffIcon />}
         </span>
       </div>
-
     </div>
   );
 }
