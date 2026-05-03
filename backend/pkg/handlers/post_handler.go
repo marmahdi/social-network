@@ -141,36 +141,3 @@ func GetPostsHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func GetUserPostsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	// optional identifier (?identifier=username or id)
-	identifier := r.URL.Query().Get("identifier")
-
-	var user models.User
-	var err error
-
-	if identifier == "" {
-		// fallback: current user
-		user, err = GetUserFromRequest(r)
-	} else {
-		// resolve user by identifier (reuse your existing logic)
-		user, err = repositories.GetUserByIdentifier(identifier)
-	}
-
-	if err != nil {
-		http.Error(w, "User not found", http.StatusNotFound)
-		return
-	}
-
-	posts, err := repositories.GetPostsByUserID(user.ID)
-	if err != nil {
-		http.Error(w, "Failed to fetch posts", http.StatusInternalServerError)
-		return
-	}
-
-	json.NewEncoder(w).Encode(posts)
-}
