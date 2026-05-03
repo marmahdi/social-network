@@ -13,7 +13,24 @@ func Routes() {
 	http.HandleFunc("/api/login", handlers.LoginHandler)
 	http.HandleFunc("/api/session", handlers.SessionHandler)
 	http.HandleFunc("/api/current", handlers.CurrentUserHandler)
+	http.HandleFunc("/api/profile", handlers.ProfileHandler)
+	http.HandleFunc("/api/profile/privacy", handlers.UpdatePrivacyHandler)
 	http.HandleFunc("/api/logout", handlers.LogoutHandler)
+
+	// SOCIAL GRAPH
+	http.HandleFunc("/api/follow/request", handlers.SendFollowRequestHandler)
+	http.HandleFunc("/api/follow/unfollow", handlers.UnfollowHandler)
+	http.HandleFunc("/api/follow/requests/inbox", handlers.FollowRequestsInboxHandler)
+	http.HandleFunc("/api/follow/requests/accept", handlers.AcceptFollowRequestHandler)
+	http.HandleFunc("/api/follow/requests/decline", handlers.DeclineFollowRequestHandler)
+	http.HandleFunc("/api/followers", handlers.FollowersHandler)
+	http.HandleFunc("/api/following", handlers.FollowingHandler)
+
+	// NOTIFICATIONS
+	http.HandleFunc("/api/notifications", handlers.NotificationsHandler)
+	http.HandleFunc("/api/notifications/unread-count", handlers.UnreadNotificationsCountHandler)
+	http.HandleFunc("/api/notifications/read", handlers.MarkNotificationReadHandler)
+	http.HandleFunc("/api/notifications/read-all", handlers.MarkAllNotificationsReadHandler)
 
 	// POSTS (base)
 	http.HandleFunc("/api/posts", handlers.GetPostsHandler)

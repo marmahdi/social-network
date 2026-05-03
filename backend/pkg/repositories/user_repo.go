@@ -1,8 +1,11 @@
 package repositories
 
 import (
+	"database/sql"
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/models"
+	"strconv"
+	"strings"
 )
 
 func CreateUser(user models.User) (int64, error) {
@@ -98,4 +101,29 @@ func GetUserByID(id int64) (models.User, error) {
 	)
 
 	return user, err
+}
+
+func GetUserByIdentifier(identifier string) (models.User, error) {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
+		return models.User{}, sql.ErrNoRows
+	}
+
+	if id, err := strconv.ParseInt(identifier, 10, 64); err == nil {
+		return GetUserByID(id)
+	}
+
+	return GetUserByEmailOrNickname(identifier)
+}
+
+func UpdateUserPrivacy(userID int64, isPublic bool) error {
+	db := sqlite.GetDB()
+
+	_, err := db.Exec(`
+		UPDATE users
+		SET is_public = ?
+		WHERE id = ?
+	`, isPublic, userID)
+
+	return err
 }

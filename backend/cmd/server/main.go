@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/routes"
 )
@@ -23,7 +26,19 @@ func enableCORS(next http.Handler) http.Handler {
 }
 
 func main() {
-	_, err := sqlite.InitDB("social-network.db")
+	_, currentFile, _, ok := runtime.Caller(0)
+	if !ok {
+		log.Fatal("Failed to determine server path")
+	}
+
+	dbPath, err := filepath.Abs(filepath.Join(filepath.Dir(currentFile), "..", "..", "social-network.db"))
+	if err != nil {
+		log.Fatalf("Failed to resolve database path: %v", err)
+	}
+
+	log.Printf("Using database file: %s\n", dbPath)
+
+	_, err = sqlite.InitDB(dbPath)
 	if err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
@@ -32,8 +47,19 @@ func main() {
 
 	fs := http.FileServer(http.Dir("./uploads"))
 	http.Handle("/uploads/", http.StripPrefix("/uploads/", fs))
-	
+
 	routes.Routes()
 
-	http.ListenAndServe(":8080", enableCORS(http.DefaultServeMux))
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	addr := ":" + port
+	log.Printf("🚀 Starting server on http://localhost:%s\n", port)
+
+	err = http.ListenAndServe(addr, enableCORS(http.DefaultServeMux))
+	if err != nil {
+		log.Fatalf("❌ Server failed to start on %s: %v\n", addr, err)
+	}
 }

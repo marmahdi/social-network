@@ -20,6 +20,8 @@ import (
 // var errors = make(map[string]string)
 
 func RegisterHandler(w http.ResponseWriter, r *http.Request) {
+	log.Println("📝 RegisterHandler called")
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -104,6 +106,7 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(errors) > 0 {
+		log.Printf("⚠️ Registration validation failed: %+v\n", errors)
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"errors": errors,
@@ -167,6 +170,7 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	_, err = repositories.CreateUser(user)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+			log.Printf("❌ Registration conflict for email=%s nickname=%v: %v\n", email, nickPtr, err)
 			http.Error(w, "User already exists", http.StatusConflict)
 			return
 		}
@@ -175,6 +179,8 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to save user", http.StatusInternalServerError)
 		return
 	}
+
+	log.Printf("✅ User created successfully: email=%s\n", email)
 
 	// ✅ Response
 	w.WriteHeader(http.StatusCreated)
@@ -188,6 +194,8 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func LoginHandler(w http.ResponseWriter, r *http.Request) {
+	log.Println("📝 LoginHandler called")
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -200,6 +208,7 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
+		log.Printf("❌ Failed to decode request: %v\n", err)
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
@@ -207,8 +216,11 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 	identifier := strings.TrimSpace(req.Identifier)
 	password := strings.TrimSpace(req.Password)
 
+	log.Printf("🔐 Login attempt with identifier: %s\n", identifier)
+
 	// ✅ validation
 	if identifier == "" || password == "" {
+		log.Println("⚠️ Missing identifier or password")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]string{
 			"error": "All fields are required",
@@ -219,6 +231,7 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 	// 🔍 find user (by email OR nickname)
 	user, err := repositories.GetUserByEmailOrNickname(identifier)
 	if err != nil {
+		log.Printf("❌ User not found: %s, error: %v\n", identifier, err)
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{
 			"error": "Invalid credentials",
@@ -226,15 +239,20 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	log.Printf("✅ User found: %s (ID: %d)\n", user.Email, user.ID)
+
 	// 🔐 compare password
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
 	if err != nil {
+		log.Printf("❌ Password mismatch for user: %s\n", identifier)
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{
 			"error": "Invalid credentials",
 		})
 		return
 	}
+
+	log.Println("✅ Password verified successfully")
 
 	// 🎟️ create session
 	token := uuid.New().String()
@@ -250,11 +268,21 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
 	err = repositories.CreateSession(session)
 	if err != nil {
+		log.Printf("❌ Failed to create session: %v\n", err)
 		http.Error(w, "Failed to create session", http.StatusInternalServerError)
 		return
 	}
 
+	log.Printf("✅ Session created: %s\n", session.ID)
+
 	// 🍪 set cookie
+	secureCookie := true
+	sameSite := http.SameSiteNoneMode
+	if strings.Contains(strings.ToLower(r.Host), "localhost") || strings.Contains(strings.ToLower(r.Host), "127.0.0.1") {
+		secureCookie = false
+		sameSite = http.SameSiteLaxMode
+	}
+
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session_token",
 		Value:    token,
@@ -262,14 +290,19 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 		Path:     "/",
 
-		SameSite: http.SameSiteNoneMode, // 🔥 REQUIRED for cross-origin
-		Secure:   true,                  // 🔥 REQUIRED when SameSite=None
+		SameSite: sameSite,
+		Secure:   secureCookie,
 	})
 
+	log.Printf("🍪 Session cookie set for user: %s\n", user.Email)
+
 	// ✅ success response
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Login successful",
 	})
+
+	log.Printf("🎉 Login successful for user: %s\n", user.Email)
 
 }
 

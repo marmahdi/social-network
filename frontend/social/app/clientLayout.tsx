@@ -1,7 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import LogoutButton from "@/components/auth/LogoutButton";
+import styles from "./clientLayout.module.css";
 
 export default function ClientLayout({
   children,
@@ -13,16 +15,39 @@ export default function ClientLayout({
   const hideHeader =
     pathname === "/login" || pathname === "/register";
 
+  const navItems = [
+    { name: "Feed", path: "/feed" },
+    { name: "Post", path: "/post" },
+    { name: "Profile", path: "/profile" },
+  ];
+
   return (
-    <div className="app-layout">
-      {/* HEADER (only for protected pages) */}
+    <div>
       {!hideHeader && (
-        <header className="header">
-          <LogoutButton />
+        <header className={styles.header}>
+          {/* LOGO */}
+          <div className={styles.logo}>Social</div>
+
+          {/* NAV (current page removed completely) */}
+          <nav className={styles.nav}>
+            {navItems
+              .filter((item) => item.path !== pathname)
+              .map((item) => (
+                <Link key={item.path} href={item.path}>
+                  <button className={styles.navButton}>
+                    {item.name}
+                  </button>
+                </Link>
+              ))}
+          </nav>
+
+          {/* RIGHT SIDE */}
+          <div className={styles.actions}>
+            <LogoutButton />
+          </div>
         </header>
       )}
 
-      {/* PAGE CONTENT */}
       <main>{children}</main>
     </div>
   );

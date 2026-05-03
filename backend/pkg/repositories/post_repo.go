@@ -64,3 +64,4 @@ func GetAllPosts() ([]models.Post, error) {
 
 	return posts, nil
 }
+

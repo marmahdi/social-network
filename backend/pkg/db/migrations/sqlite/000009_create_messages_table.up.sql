@@ -1,7 +1,7 @@
 CREATE TABLE messages (
     id TEXT PRIMARY KEY,
-    sender_id TEXT NOT NULL,
-    recipient_id TEXT,
+    sender_id INTEGER NOT NULL,
+    recipient_id INTEGER,
     group_id TEXT,
     content TEXT,
     is_read BOOLEAN DEFAULT 0,

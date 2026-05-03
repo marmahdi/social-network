@@ -5,7 +5,7 @@ import "time"
 type Notification struct {
 	ID            string    `json:"id"`
 	UserID        int64    `json:"user_id"`
-	ActorID       *string   `json:"actor_id,omitempty"`
+	ActorID       *int64   `json:"actor_id,omitempty"`
 	Type          *string   `json:"type"`
 	ReferenceID   *string   `json:"reference_id,omitempty"`
 	ReferenceType *string   `json:"reference_type,omitempty"`
