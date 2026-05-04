@@ -39,7 +39,9 @@ export default function FeedPage() {
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
 
   const [newComment, setNewComment] = useState<Record<string, string>>({});
-  const [selectedFile, setSelectedFile] = useState<Record<string, File | null>>({});
+  const [selectedFile, setSelectedFile] = useState<Record<string, File | null>>(
+    {},
+  );
 
   useEffect(() => {
     const init = async () => {
@@ -52,11 +54,13 @@ export default function FeedPage() {
         return;
       }
 
-      const res = await fetch("http://localhost:8080/api/posts");
+      const res = await fetch("http://localhost:8080/api/posts", {
+        credentials: "include",
+      });
       if (!res.ok) return;
 
       const data = await res.json();
-      setPosts(data);
+      setPosts(Array.isArray(data) ? data : []);
 
       setLoading(false);
     };
@@ -75,7 +79,7 @@ export default function FeedPage() {
     if (!comments[postId]) {
       const res = await fetch(
         `http://localhost:8080/api/posts/${postId}/comments`,
-        { credentials: "include" }
+        { credentials: "include" },
       );
 
       const data = await res.json();
@@ -106,7 +110,7 @@ export default function FeedPage() {
         method: "POST",
         credentials: "include",
         body: formData,
-      }
+      },
     );
 
     if (!res.ok) return;
@@ -127,8 +131,6 @@ export default function FeedPage() {
   return (
     <div style={{ padding: "20px" }}>
       <h1>Feed</h1>
-
-      <button onClick={() => router.push("/post")}>Create Post</button>
 
       {posts.map((post) => (
         <div
@@ -180,15 +182,11 @@ export default function FeedPage() {
             />
           )}
 
-          <small>
-            {new Date(post.created_at).toLocaleString()}
-          </small>
+          <small>{new Date(post.created_at).toLocaleString()}</small>
 
           {/* COMMENTS BUTTON */}
           <div style={{ marginTop: "10px" }}>
-            <button onClick={() => toggleComments(post.id)}>
-              Comments
-            </button>
+            <button onClick={() => toggleComments(post.id)}>Comments</button>
           </div>
 
           {/* COMMENTS SECTION */}
@@ -224,9 +222,7 @@ export default function FeedPage() {
                     </strong>
                   </div>
 
-                  {c.content && (
-                    <p style={{ marginLeft: 38 }}>{c.content}</p>
-                  )}
+                  {c.content && <p style={{ marginLeft: 38 }}>{c.content}</p>}
 
                   {c.image_path && (
                     <img
@@ -269,9 +265,7 @@ export default function FeedPage() {
                 }
               />
 
-              <button onClick={() => submitComment(post.id)}>
-                Send
-              </button>
+              <button onClick={() => submitComment(post.id)}>Send</button>
             </div>
           )}
         </div>

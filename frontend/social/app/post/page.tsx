@@ -10,11 +10,20 @@ type User = {
   first_name: string;
   last_name: string;
   avatar_path: string | null;
+  nickname?: string | null;
 };
 
 export default function CreatePostPage() {
   const router = useRouter();
 
+  const [audienceOpen, setAudienceOpen] = useState(false);
+  const [audience, setAudience] = useState<"public" | "followers" | "private">(
+    "public",
+  );
+
+  const [followers, setFollowers] = useState<User[]>([]);
+  const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
+  const [showPicker, setShowPicker] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -52,6 +61,18 @@ export default function CreatePostPage() {
       }
     };
 
+    const fetchFollowers = async () => {
+      const res = await fetch("http://localhost:8080/api/profile", {
+        credentials: "include",
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+      setFollowers(data.followers || []);
+    };
+
+    fetchFollowers();
     checkSession();
     fetchUser();
   }, []);
@@ -92,6 +113,12 @@ export default function CreatePostPage() {
     setFile(selected);
   };
 
+  const toggleUser = (id: number) => {
+    setSelectedUsers((prev) =>
+      prev.includes(id) ? prev.filter((u) => u !== id) : [...prev, id],
+    );
+  };
+
   const handleSubmit = async () => {
     setError("");
 
@@ -100,9 +127,18 @@ export default function CreatePostPage() {
 
     try {
       const formData = new FormData();
+
       formData.append("title", title);
       formData.append("body", body);
+      formData.append("privacy", audience);
+
       if (file) formData.append("media", file);
+
+      if (audience === "private") {
+        selectedUsers.forEach((id) =>
+          formData.append("allowed_users", String(id)),
+        );
+      }
 
       const res = await fetch("http://localhost:8080/api/create", {
         method: "POST",
@@ -143,12 +179,8 @@ export default function CreatePostPage() {
             {renderAvatar()}
 
             <div className={styles.userDetails}>
-              <div className={styles.userName}>
-                {user?.first_name || "You"}
-              </div>
-              <div className={styles.sharingScope}>
-                Sharing with everyone
-              </div>
+              <div className={styles.userName}>{user?.first_name || "You"}</div>
+              <div className={styles.sharingScope}>Sharing with everyone</div>
             </div>
           </div>
 
@@ -186,6 +218,65 @@ export default function CreatePostPage() {
           </div>
         </div>
       </div>
+
+      <div className={styles.audienceWrapper}>
+        <button
+          type="button"
+          className={styles.audienceBar}
+          onClick={() => setAudienceOpen(!audienceOpen)}
+        >
+          Audience: <strong>{audience}</strong>
+        </button>
+
+        {audienceOpen && (
+          <div className={styles.audienceDropdown}>
+            <button onClick={() => setAudience("public")}>Public</button>
+
+            <button onClick={() => setAudience("followers")}>Followers</button>
+
+            <button
+              onClick={() => {
+                setAudience("private");
+                setShowPicker(true);
+              }}
+            >
+              Private (choose users)
+            </button>
+          </div>
+        )}
+      </div>
+
+      {showPicker && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal}>
+            <h3>Select allowed users</h3>
+
+            <div className={styles.userList}>
+              {followers.map((f) => (
+                <div
+                  key={f.id}
+                  className={`${styles.userRow} ${
+                    selectedUsers.includes(f.id) ? styles.selected : ""
+                  }`}
+                  onClick={() => toggleUser(f.id)}
+                >
+                  <span>
+                    {f.first_name} {f.last_name}
+                  </span>
+                  <small>@{f.nickname}</small>
+                </div>
+              ))}
+            </div>
+
+            <button
+              className={styles.doneButton}
+              onClick={() => setShowPicker(false)}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className={styles.shareButtonWrapper}>
         <button onClick={handleSubmit} className={styles.shareButton}>

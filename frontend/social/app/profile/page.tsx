@@ -16,6 +16,19 @@ type UserSummary = {
   created_at: string;
 };
 
+type UserFull = {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  avatar_path?: string | null;
+  nickname?: string | null;
+  about_me?: string | null;
+  is_public: boolean;
+  created_at: string;
+};
+
 type ProfileResponse = {
   user: UserSummary;
   followers: UserSummary[];
@@ -26,6 +39,8 @@ type ProfileResponse = {
   is_self: boolean;
   follower_count: number;
   following_count: number;
+  posts_count: number;
+  profile_info: UserFull;
 };
 
 type FollowRequestItem = {
@@ -76,8 +91,9 @@ export default function ProfilePage() {
   );
 
   const [activeList, setActiveList] = useState<
-    "followers" | "following" | null
+    "followers" | "following" | "posts" | "info" | null
   >(null);
+  const [posts, setPosts] = useState<any[]>([]);
   const [updatingPrivacy, setUpdatingPrivacy] = useState(false);
   const [query, setQuery] = useState(initialIdentifier);
   const [activeIdentifier, setActiveIdentifier] = useState(initialIdentifier);
@@ -168,6 +184,17 @@ export default function ProfilePage() {
 
     loadPanel();
   }, [loading]);
+
+  useEffect(() => {
+    setActiveList(null); // close everything when switching profile
+    setPosts([]);
+  }, [activeIdentifier]);
+
+  useEffect(() => {
+    if (activeList === "posts") {
+      loadPosts();
+    }
+  }, [activeList]);
 
   const submitSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,6 +303,21 @@ export default function ProfilePage() {
     setUpdatingPrivacy(false);
   };
 
+  const loadPosts = async () => {
+    const identifier = activeIdentifier || "";
+
+    const url = identifier
+      ? `/api/posts/user?identifier=${encodeURIComponent(identifier)}`
+      : "/api/posts/user";
+
+    const res = await fetch(url, { credentials: "include" });
+
+    if (res.ok) {
+      const data = await res.json();
+      setPosts(Array.isArray(data) ? data : []);
+    }
+  };
+
   if (loading) {
     return <div className={styles.page}>Loading...</div>;
   }
@@ -373,6 +415,16 @@ export default function ProfilePage() {
                         : "Public"}
                   </button>
                 )}
+
+                {/* <button
+                  className={styles.primaryButton}
+                  onClick={() => {
+                    setShowPosts(!showPosts);
+                    if (!showPosts) loadPosts();
+                  }}
+                >
+                  Posts
+                </button> */}
               </div>
 
               <h2 className={styles.profileName}>
@@ -455,6 +507,25 @@ export default function ProfilePage() {
             <div className={styles.statCard}>
               <span>Relationship</span>
               <strong>{relationship}</strong>
+            </div>
+
+            <div
+              className={`${styles.statCard} ${styles.clickable}`}
+              onClick={() =>
+                setActiveList(activeList === "posts" ? null : "posts")
+              }
+            >
+              <span>Posts</span>
+              <strong>{profile?.posts_count ?? 0}</strong>
+            </div>
+
+            <div
+              className={`${styles.statCard} ${styles.clickable}`}
+              onClick={() =>
+                setActiveList(activeList === "info" ? null : "info")
+              }
+            >
+              <span>Information</span>
             </div>
           </div>
 
@@ -550,6 +621,70 @@ export default function ProfilePage() {
                         </button>
                       ))
                     )}
+                  </div>
+                </div>
+              )}
+
+              {activeList === "posts" && (
+                <div className={styles.postsContainer}>
+                  <h3 className={styles.sectionTitle}>Posts</h3>
+
+                  {posts.length === 0 ? (
+                    <div className={styles.emptyState}>No posts yet.</div>
+                  ) : (
+                    posts.map((post) => (
+                      <div key={post.id} className={styles.postCard}>
+                        <h4>{post.title}</h4>
+                        <p>{post.content}</p>
+
+                        {post.image_path && (
+                          <img
+                            src={`http://localhost:8080/${post.image_path}`}
+                            alt="post"
+                            className={styles.postImage}
+                          />
+                        )}
+
+                        <small>{timeLabel(post.created_at)}</small>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {activeList === "info" && (
+                <div className={styles.infoContainer}>
+                  <h3 className={styles.sectionTitle}>User Info</h3>
+
+                  <div className={styles.infoGrid}>
+                    <p>
+                      <strong>Email:</strong>{" "}
+                      {profile.profile_info.email || "-"}
+                    </p>
+                    <p>
+                      <strong>First name:</strong>{" "}
+                      {profile.profile_info.first_name}
+                    </p>
+                    <p>
+                      <strong>Last name:</strong>{" "}
+                      {profile.profile_info.last_name}
+                    </p>
+                    <p>
+                      <strong>Nickname:</strong>{" "}
+                      {profile.profile_info.nickname || "-"}
+                    </p>
+                    <p>
+                      <strong>Bio:</strong>{" "}
+                      {profile.profile_info.about_me || "-"}
+                    </p>
+                    <p>
+                      <strong>Date of birth:</strong>{" "}
+                      {profile.profile_info.date_of_birth}
+                    </p>
+                    <p>
+                      <strong>Joined:</strong>{" "}
+                      {timeLabel(profile.profile_info.created_at)}
+                    </p>
                   </div>
                 </div>
               )}

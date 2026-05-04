@@ -159,6 +159,93 @@
   font-weight: 600;
 }
 
+.audienceWrapper {
+  margin: 15px 0;
+  position: relative;
+}
+
+.audienceBar {
+  width: 100%;
+  padding: 12px;
+  background: #222;
+  color: white;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.audienceDropdown {
+  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.audienceDropdown button {
+  padding: 10px;
+  border: none;
+  background: #333;
+  color: white;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.audienceDropdown button:hover {
+  background: #444;
+}
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal {
+  background: #111;
+  padding: 20px;
+  border-radius: 10px;
+  width: 300px;
+  color: white;
+}
+
+.userList {
+  margin-top: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.userRow {
+  padding: 8px;
+  cursor: pointer;
+  background: #222;
+  margin-bottom: 5px;
+  border-radius: 6px;
+}
+
+.userRow:hover {
+  background: #333;
+}
+
+.selected {
+  background: #0a7;
+}
+
+.doneButton {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  background: #0a7;
+  border: none;
+  cursor: pointer;
+  color: white;
+}
+
 /* =========================
    BUTTON
 ========================= */
@@ -180,3 +267,4 @@
   font-weight: 600;
   cursor: pointer;
 }
+
