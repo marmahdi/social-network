@@ -141,44 +141,52 @@ func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-canViewFull := canViewProfile(viewer, target, relation)
+	canViewFull := canViewProfile(viewer, target, relation)
 
-// Always compute counts safely
-followers, err := repositories.ListFollowers(target.ID)
-if err != nil {
-	http.Error(w, "Failed to load followers", http.StatusInternalServerError)
-	return
-}
-
-following, err := repositories.ListFollowing(target.ID)
-if err != nil {
-	http.Error(w, "Failed to load following", http.StatusInternalServerError)
-	return
-}
-
-// base response ALWAYS safe
-response := models.ProfileResponse{
-	User:           userToSummary(target, canViewFull),
-	Relationship:   relation,
-	CanView:        canViewFull,
-	CanFollow:      viewer != nil && viewer.ID != target.ID && relation != "accepted" && relation != "pending",
-	IsSelf:         viewer != nil && viewer.ID == target.ID,
-	FollowerCount:  len(followers),
-	FollowingCount: len(following),
-}
-
-if canViewFull {
-	for _, f := range followers {
-		response.Followers = append(response.Followers, userToSummary(f, false))
+	// Always compute counts safely
+	followers, err := repositories.ListFollowers(target.ID)
+	if err != nil {
+		http.Error(w, "Failed to load followers", http.StatusInternalServerError)
+		return
 	}
-	for _, f := range following {
-		response.Following = append(response.Following, userToSummary(f, false))
+
+	following, err := repositories.ListFollowing(target.ID)
+	if err != nil {
+		http.Error(w, "Failed to load following", http.StatusInternalServerError)
+		return
 	}
-} else {
-	// restricted view: DO NOT expose users list
-	response.Followers = []models.UserSummary{}
-	response.Following = []models.UserSummary{}
-}
+
+	postsCount, _ := repositories.CountPostsByUser(target.ID)
+
+	// base response ALWAYS safe
+	response := models.ProfileResponse{
+		User:           userToSummary(target, canViewFull),
+		Relationship:   relation,
+		CanView:        canViewFull,
+		CanFollow:      viewer != nil && viewer.ID != target.ID && relation != "accepted" && relation != "pending",
+		IsSelf:         viewer != nil && viewer.ID == target.ID,
+		FollowerCount:  len(followers),
+		FollowingCount: len(following),
+		PostsCount:     postsCount,
+	}
+
+	safeUser := target
+
+	if canViewFull {
+		for _, f := range followers {
+			response.Followers = append(response.Followers, userToSummary(f, false))
+		}
+		for _, f := range following {
+			response.Following = append(response.Following, userToSummary(f, false))
+		}
+
+		response.ProfileInfo = &safeUser
+		
+	} else {
+		// restricted view: DO NOT expose users list
+		response.Followers = []models.UserSummary{}
+		response.Following = []models.UserSummary{}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)

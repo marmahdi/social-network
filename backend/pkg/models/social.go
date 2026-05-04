@@ -23,6 +23,8 @@ type ProfileResponse struct {
 	IsSelf         bool          `json:"is_self"`
 	FollowerCount  int           `json:"follower_count"`
 	FollowingCount int           `json:"following_count"`
+	PostsCount 	   int			`json:"posts_count"`
+	ProfileInfo    *User         `json:"profile_info,omitempty"`
 }
 
 type FollowRequestItem struct {
