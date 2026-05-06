@@ -1,270 +1,710 @@
-/* :root {
-  --bg-dark: #0f191a;
-  --card-bg: #162525;
-  --panel-bg: #132e2f;
-  --border-color: #243434;
+/* ===========================
+   POST PAGE — matches auth theme
+   =========================== */
 
-  --text-main: #ffffff;
-  --text-muted: #8ba1a1;
-
-  --accent-teal: #31c4bf;
-  --accent-purple: #7153c6;
-} */
-
-/* =========================
-   CONTAINER
-========================= */
 .containerCreate {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 20px;
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 60px;
+  overflow-x: hidden;
 }
 
-/* =========================
-   HEADER
-========================= */
+/* ── Background Glows ── */
+.containerCreate::before {
+  content: "";
+  position: fixed;
+  width: 350px;
+  height: 350px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  background: radial-gradient(circle, #8126ff, transparent);
+  top: -60px;
+  left: 38%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.containerCreate::after {
+  content: "";
+  position: fixed;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #2664ff, transparent);
+  bottom: -120px;
+  left: 8%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.orbExtra {
+  position: fixed;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #8126ff, transparent);
+  bottom: -60px;
+  right: 4%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ── Header ── */
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 20px 0;
-  position: relative;
+  justify-content: center;
+  margin-bottom: 40px;
 }
 
 .backButton {
-  display: flex;
-  align-items: center;
+  font-size: 16px;
+  color: var(--text-muted);
   cursor: pointer;
-  color: #8b9a9f;
-  transition: 0.2s;
+  transition: color 0.2s;
 }
 
-.backButton:hover {
-  color: #ffffff;
+.backButton span:hover {
+  color: var(--text-white);
 }
 
 .pageTitle {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 20px;
-  font-weight: 600;
-  color: #4dd4ac;
+  font-size: 36px;
+  font-weight: 700;
+  /* color: white; */
+  background: linear-gradient(270deg, #ec4899, #7c3aed, #a855f7,  #ec4899);
+    /* background: linear-gradient(270deg, #7c3aed, #a855f7, #ec4899, #7c3aed); */
+
+  background-size: 600% 600%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientMove 6s ease infinite;
 }
 
-/* =========================
-   CONTENT
-========================= */
+@keyframes gradientMove {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.headerButtons button {
+  background: transparent;
+  border: 1px solid var(--text-white);
+  color: var(--text-white);
+  padding: 8px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+.headerButtons button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ── Content wrapper ── */
 .contentWrapper {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  /* flex: 1; */
+  margin-bottom: 25px;
 }
 
-/* =========================
-   POST BOX
-========================= */
+/* ── Post card ── */
 .postBox {
+  position: relative;
   width: 100%;
-  max-width: 850px;
-  background-color: #132328;
-  border: 1px solid #1e3438;
-  border-radius: 16px;
-  padding: 25px;
+  height: 100%;
+  max-width: 680px;
+  padding: 44px 48px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+  border-radius: 25px;
+  /* smooth width expansion when image is added */
+  transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  /* border: 15px solid transparent; */
+}
+
+/* Widen card when image is present */
+.postBox.withImage {
+  max-width: 1060px;
+}
+
+/* Animated border */
+.postBox::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 7px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #a855f7, transparent);
+  background-size: 200% 100%;
+  animation: borderMove 7s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  border-radius: 25px;
+}
+
+@keyframes borderMove {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── User info row ── */
+.userInfo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.avatarImg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: contain; /* prevents cropping */
+  border: 2px solid rgba(168, 85, 247, 0.5);
+}
+
+.avatarFallback {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #2664ff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.userDetails {
   display: flex;
   flex-direction: column;
 }
 
-/* =========================
-   USER INFO
-========================= */
-.userInfo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.avatarFallback {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-}
-
-.avatarImg {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
 .userName {
+  font-size: 15px;
   font-weight: 600;
-  font-size: 16px;
+  color: var(--text-white);
 }
 
 .sharingScope {
   font-size: 13px;
-  color: #8b9a9f;
+  color: var(--text-muted);
+  margin-top: 2px;
 }
 
-/* =========================
-   INPUTS
-========================= */
+/* ── postBody: the flex row that holds image + inputs ──
+   Default: no layout effect (children stack normally).
+   With .withImage on .postBox: becomes a side-by-side row.
+── */
+.postBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.postBox.withImage .postBody {
+  flex-direction: row;
+  align-items: center;
+  gap: 28px;
+}
+
+/* ── Image wrapper (left panel in side-by-side mode) ── */
+.mediaPreviewWrapper {
+  /* default (stacked): block, no special size */
+  position: relative;
+  display: block;
+}
+
+.postBox.withImage .mediaPreviewWrapper {
+  width: clamp(220px, 40%, 380px);
+  flex-shrink: 0;
+  display: flex;
+}
+
+/* ── Media preview box ── */
+.mediaPreview {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(168, 85, 247, 0.3);
+  background: rgba(0, 0, 0, 0.2);
+  /* stacked: margin above */
+  margin-top: 16px;
+}
+
+.postBox.withImage .mediaPreview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.postBox.withImage .mediaPreviewWrapper {
+  width: clamp(220px, 40%, 380px);
+  flex-shrink: 0;
+  display: flex;
+}
+
+.postBox.withImage .mediaPreview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.postBox.withImage .mediaPreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* no cropping */
+}
+
+.inputsColumn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.titleInput {
+  margin-bottom: 16px;
+}
+
+.postInput {
+  flex: 1; /* fills height next to image */
+}
+
+/* ── Image itself ──
+   object-fit: contain → never crops, never degrades quality.
+   The subtle bg fills transparent areas (PNGs, GIFs).
+── */
+.mediaPreview img {
+  display: block;
+  width: 100%;
+  /* stacked: cap height so very tall images don't push the page */
+  max-height: 340px;
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.postBox.withImage .mediaPreview img {
+  /* side-by-side: fill the panel height, no height cap */
+  max-height: none;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ── Remove image button ── */
+.removeImageBtn {
+  position: absolute;
+  top: 24px; /* offset for the stacked margin-top */
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s;
+  z-index: 10;
+}
+
+.postBox.withImage .removeImageBtn {
+  top: 8px; /* no margin-top offset in side-by-side mode */
+}
+
+.removeImageBtn:hover {
+  background: rgba(183, 3, 3, 0.75);
+  border-color: rgba(183, 3, 3, 0.5);
+}
+
+/* ── Inputs column (right side or full width) ── */
+.inputsColumn {
+  flex: 1;
+  min-width: 0; /* prevent overflow in flex context */
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Inputs ── */
 .titleInput {
   width: 100%;
+  padding: 12px 15px;
   background: transparent;
-  border: none;
-  outline: none;
-  font-size: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: white;
+  font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
-  margin-bottom: 15px;
+  outline: none;
+  margin-bottom: 18px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.titleInput::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+  font-weight: 500;
+}
+
+.titleInput:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
 }
 
 .postInput {
   width: 100%;
-  min-height: 250px;
+  flex: 1;           /* stretch to fill remaining column height */
+  min-height: 150px;
+  padding: 14px 15px;
   background: transparent;
-  border: none;
-  color: #8b9a9f;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: white;
   font-size: 16px;
-  resize: none;
   outline: none;
-  margin-bottom: 20px;
+  resize: none;
+  line-height: 1.6;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-/* =========================
-   ACTIONS
-========================= */
+.postInput::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.postInput:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
+}
+
+/* ── Post actions row ── */
 .postActions {
   display: flex;
-  justify-content: space-between;
-  border-top: 1px solid #1e3438;
-  padding-top: 15px;
+  justify-content: right;
+  align-items: center;
+  margin-top: 12px;
 }
 
-.charCount {
+/* .charCount {
   font-size: 13px;
-  color: #5a6a6f;
+  color: var(--text-muted);
+} */
+
+.Cerror {
+  color: #b70303;
+  font-size: 17px;
 }
 
-.error {
-  color: red;
-  font-weight: 600;
+/* ── Upload row ── */
+.uploadRow {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 18px;
 }
 
+/* BOX (like avatar but square) */
+.uploadBox {
+  width: 100%;
+  height: 80px;
+  border-radius: 16px;
+  border: 2px dashed #2b3242;
+  background: #0f1320;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: 0.2s;
+}
+
+.uploadBox:hover {
+  border-color: #7c3aed;
+  transform: scale(1.03);
+}
+
+/* Placeholder */
+.uploadPlaceholder {
+  text-align: center;
+  color: #8b95a5;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.uploadPlaceholder svg {
+  color: #8b95a5;
+  transition: 0.2s;
+}
+
+.uploadBox:hover .uploadPlaceholder svg {
+  color: #a855f7;
+}
+
+.uploadPlaceholder p {
+  font-size: 11px;
+}
+
+
+
+
+.textareaWrapper {
+  position: relative;
+  width: 100%;
+}
+
+.postInput {
+  width: 100%;
+  min-height: 150px;
+  padding: 14px 15px;
+  padding-bottom: 30px; /* 🔥 space for counter */
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: white;
+  resize: none;
+}
+
+.charCountInside {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  font-size: 14px;
+  color: rgba(255,255,255,0.4);
+  pointer-events: none; /* prevents blocking typing */
+}
+
+/* ── Audience bar ── */
 .audienceWrapper {
-  margin: 15px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* margin-top: 24px; */
   position: relative;
 }
 
 .audienceBar {
-  width: 100%;
-  padding: 12px;
-  background: #222;
-  color: white;
-  border: none;
-  cursor: pointer;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-muted);
+  padding: 13px 24px;
   border-radius: 8px;
+  cursor: pointer;
+  /* font-size: 14px; */
+  transition: 0.2s;
+  /* min-width: 220px; */
+  text-align: center;
+  width: 100%;
+  max-width: 680px;
+  font-size: 18px;
+  
+  /* font-weight: 600; */
+}
+
+.audienceBar strong {
+  color: #a855f7;
+  text-transform: capitalize;
+  /* font-size: 18px;
+  font-weight: 600; */
+}
+
+.audienceBar:hover {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.08);
 }
 
 .audienceDropdown {
-  margin-top: 5px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  position: absolute;
+  top: calc(100% + 8px);
+  background: #0e0e1a;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: 10px;
+  overflow: hidden;
+  z-index: 50;
+  min-width: 220px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  width: 100%;
+  max-width: 680px;
+  
 }
 
 .audienceDropdown button {
-  padding: 10px;
+  display: block;
+  width: 100%;
+  padding: 12px 20px;
+  background: transparent;
   border: none;
-  background: #333;
-  color: white;
+  color: var(--text-white);
+  font-size: 16px;
+  text-align: left;
   cursor: pointer;
-  border-radius: 6px;
+  transition: background 0.15s;
 }
 
 .audienceDropdown button:hover {
-  background: #444;
+  background: rgba(168, 85, 247, 0.12);
 }
 
+/* ── Modal ── */
 .modalOverlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.6);
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  z-index: 100;
+  backdrop-filter: blur(4px);
+  
 }
 
 .modal {
-  background: #111;
-  padding: 20px;
-  border-radius: 10px;
-  width: 300px;
-  color: white;
+  position: relative;
+  background: #0e0e1a;
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 14px;
+  padding: 36px;
+  width: 420px;
+  max-width: 90vw;
+  box-shadow: 0 0 60px rgba(124, 58, 237, 0.2);
+}
+
+.modal h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  color: var(--text-white);
 }
 
 .userList {
-  margin-top: 10px;
-  max-height: 200px;
+  max-height: 280px;
   overflow-y: auto;
+  margin-bottom: 20px;
 }
+
+.userList::-webkit-scrollbar { width: 6px; }
+.userList::-webkit-scrollbar-track { background: transparent; }
+.userList::-webkit-scrollbar-thumb { background: #2b3242; border-radius: 10px; }
+.userList::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
 
 .userRow {
-  padding: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 8px;
   cursor: pointer;
-  background: #222;
-  margin-bottom: 5px;
-  border-radius: 6px;
+  transition: background 0.15s;
+  margin-bottom: 6px;
+  border: 1px solid transparent;
 }
 
-.userRow:hover {
-  background: #333;
-}
-
-.selected {
-  background: #0a7;
-}
+.userRow:hover { background: rgba(168, 85, 247, 0.08); }
+.userRow.selected { background: rgba(168, 85, 247, 0.15); border-color: rgba(168, 85, 247, 0.4); }
+.userRow span { font-size: 14px; font-weight: 500; color: var(--text-white); }
+.userRow small { font-size: 12px; color: var(--text-muted); }
 
 .doneButton {
-  margin-top: 10px;
   width: 100%;
-  padding: 10px;
-  background: #0a7;
+  padding: 12px;
   border: none;
-  cursor: pointer;
+  border-radius: 8px;
+  background: linear-gradient(to right, #4c1d95, #7c3aed, #3b82f6);
   color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+  transition: 0.2s;
 }
 
-/* =========================
-   BUTTON
-========================= */
+.doneButton:hover { transform: translateY(-1px); opacity: 0.95; }
+
+/* ── Share button ── */
 .shareButtonWrapper {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 28px;
+  padding-bottom: 40px;
 }
 
 .shareButton {
-  width: 100%;
-  max-width: 850px;
-  padding: 18px;
-  background: linear-gradient(90deg, #4dd4ac 0%, #667eea 100%);
+  padding: 14px 56px;
   border: none;
-  border-radius: 12px;
-  color: black;
-  font-size: 16px;
+  border-radius: 8px;
+  background: linear-gradient(to right, #4c1d95, #7c3aed, #3b82f6);
+  color: white;
+  font-size: 20px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+  transition: 0.2s;
+  width: 100%;
+  max-width: 680px;
+
 }
 
+.shareButton:hover { transform: translateY(-1px); opacity: 0.95; }
+
+/* ── Responsive: revert to stacked on small screens ── */
+@media (max-width: 760px) {
+  .postBox.withImage {
+    max-width: 680px; /* don't widen on small screens */
+  }
+
+  /* Force column layout regardless of image */
+  .postBox.withImage .postBody {
+    flex-direction: column;
+  }
+
+  .postBox.withImage .mediaPreviewWrapper {
+    width: 100%;
+  }
+
+  .postBox.withImage .mediaPreview {
+    height: auto;
+  }
+
+  .postBox.withImage .mediaPreview img {
+    max-height: 320px;
+    height: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .containerCreate { padding: 20px; }
+  .postBox { padding: 28px 22px; }
+  .pageTitle { font-size: 20px; }
+}
+
+@media (max-width: 760px) {
+  .postBox.withImage .postBody {
+    flex-direction: column;
+  }
+
+  .postBox.withImage .mediaPreviewWrapper {
+    width: 100%;
+  }
+
+  .postBox.withImage .mediaPreview img {
+    height: auto;
+    max-height: 320px;
+  }
+}

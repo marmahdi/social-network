@@ -34,7 +34,8 @@ func Routes() {
 
 	// POSTS (base)
 	http.HandleFunc("/api/posts", handlers.GetPostsHandler)
-
+	http.HandleFunc("/api/posts/user", handlers.GetUserPostsHandler)
+	
 	// POSTS (dynamic routes)
 	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) {
 

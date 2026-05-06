@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Post = {
@@ -42,6 +42,8 @@ export default function FeedPage() {
   const [selectedFile, setSelectedFile] = useState<Record<string, File | null>>(
     {},
   );
+
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
     const init = async () => {
@@ -124,6 +126,11 @@ export default function FeedPage() {
 
     setNewComment((prev) => ({ ...prev, [postId]: "" }));
     setSelectedFile((prev) => ({ ...prev, [postId]: null }));
+
+    // Add this:
+    if (fileInputRefs.current[postId]) {
+      fileInputRefs.current[postId]!.value = "";
+    }
   };
 
   if (loading) return <p>Loading...</p>;
@@ -257,6 +264,9 @@ export default function FeedPage() {
               <input
                 type="file"
                 accept="image/*,image/gif"
+                ref={(el) => {
+                  fileInputRefs.current[post.id] = el;
+                }}
                 onChange={(e) =>
                   setSelectedFile((prev) => ({
                     ...prev,

@@ -156,7 +156,12 @@ func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	postsCount, _ := repositories.CountPostsByUser(target.ID)
+	// was: repositories.CountPostsByUser(target.ID)
+	var viewerID int64
+	if viewer != nil {
+		viewerID = viewer.ID
+	}
+	postsCount, _ := repositories.CountPostsByUser(target.ID, viewerID)
 
 	// base response ALWAYS safe
 	response := models.ProfileResponse{
@@ -181,7 +186,7 @@ func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		response.ProfileInfo = &safeUser
-		
+
 	} else {
 		// restricted view: DO NOT expose users list
 		response.Followers = []models.UserSummary{}
