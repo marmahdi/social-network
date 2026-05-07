@@ -58,4 +58,7 @@ func Routes() {
 
 	// CREATE POST
 	http.HandleFunc("/api/create", handlers.CreatePostHandler)
+
+	// WEBSOCKET
+	// http.HandleFunc("/ws",handlers.WSHandler)
 }
