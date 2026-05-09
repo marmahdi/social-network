@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import LogoutButton from "@/components/auth/LogoutButton";
 import styles from "./profile.module.css";
 
 type UserSummary = {
@@ -67,7 +66,7 @@ function avatarFallback(user: UserSummary) {
   );
 }
 
-function timeLabel(value: string) {
+export function timeLabel(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
 
@@ -331,18 +330,12 @@ export default function ProfilePage() {
   const isPending = relationship === "pending";
 
   return (
-    <div className={styles.page}>
-      <div className={`${styles.bgGlow} ${styles.orb1}`} />
-      <div className={`${styles.bgGlow} ${styles.orb2}`} />
-      <div className={`${styles.bgGlow} ${styles.orb3}`} />
+    <div className={styles.feedContainer}>
+      
+      {/* Orb — third one needs a real element since CSS only does ::before / ::after */}
+      <div className={styles.orbExtra} />
 
       <div className={styles.topBar}>
-        <div>
-          <div className={styles.brand}>social network</div>
-          <h1 className={styles.pageTitle}>
-            Your world, <span>connected</span>
-          </h1>
-        </div>
 
         <div className={styles.topActions}>
           <form className={styles.searchForm} onSubmit={submitSearch}>

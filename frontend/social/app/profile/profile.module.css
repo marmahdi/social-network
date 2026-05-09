@@ -1,13 +1,69 @@
 .page {
-  position: relative;
-  min-height: 100vh;
+  /* position: relative;
+  min-height: 100vh; */
   padding: 32px 40px 48px;
-  background: radial-gradient(circle at top, rgba(124, 58, 237, 0.15), transparent 28%),
+  /* background: radial-gradient(circle at top, rgba(124, 58, 237, 0.15), transparent 28%),
     radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.14), transparent 24%),
     var(--bg-dark);
-  color: var(--text-white);
+  color: var(--text-white); */
 }
 
+.feedContainer {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 60px;
+  overflow-x: hidden;
+}
+
+/* ── Background orbs (identical system to auth/post) ── */
+.feedContainer::before {
+  content: "";
+  position: fixed;
+  width: 350px;
+  height: 350px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  background: radial-gradient(circle, #8126ff, transparent);
+  top: -60px;
+  left: 38%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.feedContainer::after {
+  content: "";
+  position: fixed;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #2664ff, transparent);
+  bottom: -120px;
+  left: 8%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.orbExtra {
+  position: fixed;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #8126ff, transparent);
+  bottom: -60px;
+  right: 4%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* 
 .bgGlow {
   position: absolute;
   border-radius: 50%;
@@ -38,7 +94,7 @@
   top: 22%;
   right: 30%;
   background: radial-gradient(circle, rgba(236, 72, 153, 0.68), transparent 70%);
-}
+} */
 
 .topBar {
   position: relative;

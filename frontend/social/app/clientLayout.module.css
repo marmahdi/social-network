@@ -10,7 +10,7 @@
 
     padding: 16px 32px;
 
-    background: rgba(2, 2, 11, 0.8);
+    /* background: rgba(2, 2, 11, 0.8); */
     backdrop-filter: blur(12px);
 
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -35,17 +35,16 @@
 
 /* BASE BUTTON STYLE (matches your system) */
 .navButton {
-    border: none;
-    cursor: pointer;
-    border-radius: 12px;
-
-    padding: 12px 18px;
-
-    color: var(--text-white);
-
-    font-size: 16px;
-    background: linear-gradient(90deg, #7c3aed, #3b82f6);
-    box-shadow: 0 12px 24px rgba(124, 58, 237, 0.22);
+  border: none;
+  background: linear-gradient(to right, #4c1d95, #7c3aed, #3b82f6);
+  color: white;
+  padding: 8px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
+  transition: 0.2s;
 }
 
 /* HOVER EFFECT */
@@ -53,9 +52,3 @@
     
 } */
 
-/* RIGHT SIDE */
-.actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}

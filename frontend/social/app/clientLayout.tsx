@@ -12,8 +12,7 @@ export default function ClientLayout({
 }) {
   const pathname = usePathname();
 
-  const hideHeader =
-    pathname === "/login" || pathname === "/register";
+  const hideHeader = pathname === "/login" || pathname === "/register";
 
   const navItems = [
     { name: "Feed", path: "/feed" },
@@ -25,27 +24,24 @@ export default function ClientLayout({
     <div>
       {!hideHeader && (
         <header className={styles.header}>
-          {/* LOGO */}
-          <div className={styles.logo}>Social</div>
+          {/* LEFT */}
+          <div className={styles.logo}>Social Network</div>
 
-          {/* NAV (current page removed completely) */}
-          <nav className={styles.nav}>
-            {navItems
-              .filter((item) => item.path !== pathname)
-              .map((item) => (
-                <Link key={item.path} href={item.path}>
-                  <button className={styles.navButton}>
-                    {item.name}
-                  </button>
-                </Link>
-              ))}
-          </nav>
+          {/* RIGHT */}
+          <div className={styles.rightSide}>
+            <nav className={styles.nav}>
+              {navItems
+                .filter((item) => item.path !== pathname)
+                .map((item) => (
+                  <Link key={item.path} href={item.path}>
+                    <button className={styles.navButton}>{item.name}</button>
+                  </Link>
+                ))}
 
-          {/* RIGHT SIDE */}
-          <div className={styles.actions}>
-            <LogoutButton />
+                <LogoutButton />
+            </nav>
           </div>
-        </header>
+        </header> 
       )}
 
       <main>{children}</main>

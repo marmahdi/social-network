@@ -1,424 +1,448 @@
-.page {
-  position: relative;
-  min-height: 100vh;
-  padding: 32px 40px 48px;
-  background: radial-gradient(circle at top, rgba(124, 58, 237, 0.15), transparent 28%),
-    radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.14), transparent 24%),
-    var(--bg-dark);
-  color: var(--text-white);
-}
+/* ===========================
+   FEED PAGE — matches auth/post theme
+   =========================== */
 
-.bgGlow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(72px);
-  opacity: 0.55;
-  z-index: 0;
-}
-
-.orb1 {
-  width: 260px;
-  height: 260px;
-  top: -70px;
-  left: 12%;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.8), transparent 65%);
-}
-
-.orb2 {
-  width: 340px;
-  height: 340px;
-  bottom: -140px;
-  right: 4%;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.82), transparent 68%);
-}
-
-.orb3 {
-  width: 180px;
-  height: 180px;
-  top: 22%;
-  right: 30%;
-  background: radial-gradient(circle, rgba(236, 72, 153, 0.68), transparent 70%);
-}
-
-.content {
-  position: relative;
-  z-index: 1;
-}
-
-.topBar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 36px;
-}
-
-.brand {
-  text-transform: uppercase;
-  letter-spacing: 0.24em;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  margin-bottom: 8px;
-}
-
-.pageTitle {
-  font-size: clamp(2rem, 3vw, 4rem);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  margin: 0;
-}
-
-.pageTitle span {
-  background: linear-gradient(270deg, #7c3aed, #a855f7, #ec4899, #3b82f6);
-  background-size: 600% 600%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.topActions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.primaryButton,
-.ghostButton {
-  border: none;
-  cursor: pointer;
-  border-radius: 12px;
-  transition: 0.2s ease;
-  padding: 14px 20px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.primaryButton {
-  color: var(--text-white);
-  background: linear-gradient(90deg, #7c3aed, #3b82f6);
-  box-shadow: 0 12px 24px rgba(124, 58, 237, 0.22);
-}
-
-.primaryButton:hover {
-  box-shadow: 0 16px 32px rgba(124, 58, 237, 0.32);
-  transform: translateY(-2px);
-}
-
-.ghostButton {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-white);
-}
-
-.ghostButton:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.25);
-}
-
+/* ── Page shell ── */
 .feedContainer {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
+  padding: 40px 60px;
+  overflow-x: hidden;
+}
+
+/* ── Background orbs (identical system to auth/post) ── */
+.feedContainer::before {
+  content: "";
+  position: fixed;
+  width: 350px;
+  height: 350px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  background: radial-gradient(circle, #8126ff, transparent);
+  top: -60px;
+  left: 38%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.feedContainer::after {
+  content: "";
+  position: fixed;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #2664ff, transparent);
+  bottom: -120px;
+  left: 8%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.orbExtra {
+  position: fixed;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, #8126ff, transparent);
+  bottom: -60px;
+  right: 4%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.feedList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
-  max-width: 900px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+
+  /* important */
+  align-items: stretch;
 }
 
 .postCard {
   position: relative;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 16px;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: 0.2s ease;
-}
+  width: 100%;
+  height: 100%;
 
-.postCard:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+
+  padding: 28px 32px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+  border-radius: 2px;
 }
 
 .postCard::before {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1px;
-  background: linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.4), transparent);
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #a855f7, transparent);
+  background-size: 200% 100%;
+  animation: borderMove 7s linear infinite;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  pointer-events: none;
-  border-radius: 16px;
-  opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
-.postCard:hover::before {
-  opacity: 1;
+@keyframes borderMove {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
-.postHeader {
+/* ── Post author row ── */
+.postAuthor {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 16px;
 }
 
-.avatarButton {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+.avatarImg {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: none;
-  padding: 0;
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(59, 130, 246, 0.15));
+  object-fit: cover;
+  border: 2px solid rgba(168, 85, 247, 0.45);
+  flex-shrink: 0;
+}
+
+.avatarFallback {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #2664ff);
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  overflow: hidden;
-  transition: 0.2s ease;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.avatarButton:hover {
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.3), rgba(59, 130, 246, 0.25));
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.avatarButton img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatarButton span {
   font-weight: 700;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.authorButton {
-  border: none;
-  background: transparent;
-  color: var(--text-white);
-  cursor: pointer;
-  font-weight: 600;
   font-size: 15px;
-  transition: 0.2s ease;
-  padding: 0;
+  color: white;
+  flex-shrink: 0;
 }
 
-.authorButton:hover {
-  color: rgba(168, 85, 247, 1);
+.authorName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-white);
 }
 
+.postTimestamp {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ── Post body ── */
 .postTitle {
   font-size: 18px;
-  font-weight: 600;
-  margin: 12px 0 8px 0;
+  font-weight: 700;
   color: var(--text-white);
+  margin-bottom: 8px;
+  line-height: 1.4;
 }
 
 .postContent {
   font-size: 15px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.85);
-  margin: 0 0 12px 0;
+  color: var(--text-muted);
+  line-height: 1.65;
+  margin-bottom: 14px;
 }
 
 .postImage {
-  max-width: 100%;
-  border-radius: 12px;
-  margin: 12px 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  width: 100%;
+  border-radius: 10px;
+  border: 1.5px solid rgba(168, 85, 247, 0.25);
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.2);
+  display: block;
+  max-height: 420px;
+  margin-bottom: 14px;
 }
 
-.postMeta {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
-  margin-top: 12px;
-}
-
-.actionsBar {
-  margin-top: 14px;
+/* ── Post footer (actions bar) ── */
+.postFooter {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: auto;
 }
 
-.commentButton {
-  border: none;
-  background: rgba(124, 58, 237, 0.12);
-  color: rgba(168, 85, 247, 1);
-  padding: 10px 14px;
-  border-radius: 8px;
+.btnComment {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-muted);
+  padding: 7px 16px;
+  border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
-  font-weight: 500;
-  transition: 0.2s ease;
-  border: 1px solid rgba(168, 85, 247, 0.3);
+  transition: 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.commentButton:hover {
-  background: rgba(124, 58, 237, 0.2);
-  border-color: rgba(168, 85, 247, 0.6);
+.btnComment:hover,
+.btnComment.active {
+  border-color: #a855f7;
+  color: #a855f7;
+  background: rgba(168, 85, 247, 0.08);
 }
 
+/* ── Comments section ── */
 .commentsSection {
-  margin-top: 16px;
+  margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 
-.commentItem {
-  margin-bottom: 16px;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.commentHeader {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 14px;
+
+  max-height: 310px;
+  overflow-y: auto;
+
+  padding-right: 6px;
 }
 
-.commentAvatar {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  border-radius: 50%;
-  border: none;
-  padding: 0;
-  background: rgba(255, 255, 255, 0.08);
+.commentsSection::-webkit-scrollbar {
+  width: 8px;
+}
+
+.commentsSection::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.commentsSection::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.35);
+  border-radius: 999px;
+}
+
+.commentsSection::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.55);
+}
+
+/* ── Single comment ── */
+.comment {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  overflow: hidden;
-  transition: 0.2s ease;
-}
-
-.commentAvatar:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.commentAvatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.commentAvatar span {
-  font-weight: 600;
-  font-size: 12px;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .commentAuthor {
-  border: none;
-  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.commentAvatarImg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(168, 85, 247, 0.35);
+  flex-shrink: 0;
+}
+
+.commentAvatarFallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #2664ff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.commentName {
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-white);
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 13px;
-  padding: 0;
-  transition: 0.2s ease;
 }
 
-.commentAuthor:hover {
-  color: rgba(168, 85, 247, 1);
-}
-
-.commentText {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.8);
-  line-height: 1.5;
+.commentBody {
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin-left: 42px; /* avatar width + gap */
 }
 
 .commentImage {
-  max-width: 100%;
+  margin-left: 42px;
+  max-width: 200px;
   border-radius: 8px;
-  margin-top: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(168, 85, 247, 0.2);
+  object-fit: contain;
+  display: block;
 }
 
-.commentForm {
-  margin-top: 16px;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.commentTimestamp {
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.65;
+  margin-left: 42px;
 }
 
-.commentInput {
+/* ── Comment input row ── */
+.commentInputRow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.commentInputField {
   width: 100%;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  color: var(--text-white);
-  font-size: 13px;
+  padding: 11px 14px;
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: white;
+  font-size: 14px;
   outline: none;
-  margin-bottom: 8px;
-  resize: vertical;
-  min-height: 40px;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.commentInput::placeholder {
-  color: rgba(255, 255, 255, 0.4);
+.commentInputField::placeholder {
+  color: rgba(255, 255, 255, 0.3);
 }
 
-.commentInput:focus {
-  border-color: rgba(168, 85, 247, 0.5);
-  background: rgba(255, 255, 255, 0.06);
+.commentInputField:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.12);
 }
 
-.fileInputWrapper {
-  margin-bottom: 8px;
-  position: relative;
+.commentInputActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .fileInputWrapper input[type="file"] {
-  display: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
 }
 
-.fileInputLabel {
-  display: inline-block;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.fileInputWrapper input[type="file"]::file-selector-button {
+  padding: 6px 14px;
   border-radius: 6px;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.08);
+  color: white;
   cursor: pointer;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-  transition: 0.2s ease;
+  margin-right: 8px;
+  transition: 0.2s;
 }
 
-.fileInputLabel:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
+.fileInputWrapper input[type="file"]::file-selector-button:hover {
+  background: rgba(168, 85, 247, 0.2);
 }
 
-.submitCommentButton {
-  width: 100%;
-  padding: 10px;
-  background: linear-gradient(90deg, #7c3aed, #3b82f6);
+.btnSend {
+  padding: 8px 22px;
   border: none;
   border-radius: 6px;
-  color: var(--text-white);
+  background: linear-gradient(to right, #4c1d95, #7c3aed, #3b82f6);
+  color: white;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: 0.2s ease;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(124, 58, 237, 0.3);
+  transition: 0.2s;
 }
 
-.submitCommentButton:hover {
-  box-shadow: 0 8px 16px rgba(124, 58, 237, 0.25);
+.btnSend:hover {
   transform: translateY(-1px);
+  opacity: 0.95;
 }
 
-.loadingText {
-  color: rgba(255, 255, 255, 0.6);
+/* ── Empty state ── */
+.emptyState {
   text-align: center;
-  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 16px;
+  margin-top: 60px;
+}
+
+/* ── Loading ── */
+.loadingText {
+  text-align: center;
+  color: var(--text-muted);
+  margin-top: 60px;
+  font-size: 16px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 760px) {
+  .feedContainer {
+    padding: 28px 24px;
+  }
+
+  .postCard {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .feedContainer {
+    padding: 16px;
+  }
+
+  .pageTitle {
+    font-size: 20px;
+  }
+
+  .headerActions {
+    gap: 8px;
+  }
+
+  .btnCreate,
+  .btnOutline {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .feedList {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .feedList {
+    grid-template-columns: 1fr;
+  }
+
+  .feedContainer {
+    padding: 28px 24px;
+  }
+
+  .postCard {
+    padding: 22px 20px;
+  }
 }
