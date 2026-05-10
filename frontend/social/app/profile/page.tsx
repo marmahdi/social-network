@@ -331,12 +331,10 @@ export default function ProfilePage() {
 
   return (
     <div className={styles.feedContainer}>
-      
       {/* Orb — third one needs a real element since CSS only does ::before / ::after */}
       <div className={styles.orbExtra} />
 
       <div className={styles.topBar}>
-
         <div className={styles.topActions}>
           <form className={styles.searchForm} onSubmit={submitSearch}>
             <input
@@ -497,11 +495,6 @@ export default function ProfilePage() {
               <strong>{profile?.following_count ?? 0}</strong>
             </div>
 
-            <div className={styles.statCard}>
-              <span>Relationship</span>
-              <strong>{relationship}</strong>
-            </div>
-
             <div
               className={`${styles.statCard} ${styles.clickable}`}
               onClick={() =>
@@ -518,7 +511,12 @@ export default function ProfilePage() {
                 setActiveList(activeList === "info" ? null : "info")
               }
             >
-              <span>Information</span>
+              <span id={styles.info}>Information</span>
+            </div>
+
+            <div className={styles.statCard}>
+              <span>Relationship</span>
+              <strong>{relationship}</strong>
             </div>
           </div>
 
@@ -650,34 +648,63 @@ export default function ProfilePage() {
                   <h3 className={styles.sectionTitle}>User Info</h3>
 
                   <div className={styles.infoGrid}>
-                    <p>
-                      <strong>Email:</strong>{" "}
-                      {profile.profile_info.email || "-"}
-                    </p>
-                    <p>
-                      <strong>First name:</strong>{" "}
-                      {profile.profile_info.first_name}
-                    </p>
-                    <p>
-                      <strong>Last name:</strong>{" "}
-                      {profile.profile_info.last_name}
-                    </p>
-                    <p>
-                      <strong>Nickname:</strong>{" "}
-                      {profile.profile_info.nickname || "-"}
-                    </p>
-                    <p>
-                      <strong>Bio:</strong>{" "}
-                      {profile.profile_info.about_me || "-"}
-                    </p>
-                    <p>
-                      <strong>Date of birth:</strong>{" "}
-                      {profile.profile_info.date_of_birth}
-                    </p>
-                    <p>
-                      <strong>Joined:</strong>{" "}
-                      {timeLabel(profile.profile_info.created_at)}
-                    </p>
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>Email</span>
+                      <div className={styles.infoValue}>
+                        {profile.profile_info.email || "—"}
+                      </div>
+                    </div>
+
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>Nickname</span>
+                      <div className={styles.infoValue}>
+                        {profile.profile_info.nickname || "—"}
+                      </div>
+                    </div>
+
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>First Name</span>
+                      <div className={styles.infoValue}>
+                        {profile.profile_info.first_name}
+                      </div>
+                    </div>
+
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>Last Name</span>
+                      <div className={styles.infoValue}>
+                        {profile.profile_info.last_name}
+                      </div>
+                    </div>
+
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>Date of Birth</span>
+                      <div className={styles.infoValue}>
+                        {new Date(
+                          profile.profile_info.date_of_birth,
+                        ).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </div>
+                    </div>
+
+                    <div className={styles.infoField}>
+                      <span className={styles.infoLabel}>Joined</span>
+                      <div className={styles.infoValue}>
+                        {timeLabel(profile.profile_info.created_at)}
+                      </div>
+                    </div>
+
+                    {/* Bio spans full width */}
+                    <div
+                      className={`${styles.infoField} ${styles.infoFieldFull}`}
+                    >
+                      <span className={styles.infoLabel}>Bio</span>
+                      <div className={styles.infoValue}>
+                        {profile.profile_info.about_me || "—"}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -685,135 +712,137 @@ export default function ProfilePage() {
           )}
         </section>
 
-        <aside className={styles.panelCard}>
-          <div className={styles.panelHeader}>
-            <button
-              className={`${styles.panelButton} ${activeTab === "notifications" ? styles.panelButtonActive : ""}`}
-              onClick={() => setActiveTab("notifications")}
-            >
-              Notifications
-              {unreadCount > 0 && (
-                <span className={styles.countBadge}>{unreadCount}</span>
-              )}
-            </button>
-            <button
-              className={`${styles.panelButton} ${activeTab === "requests" ? styles.panelButtonActive : ""}`}
-              onClick={() => setActiveTab("requests")}
-            >
-              Requests
-            </button>
-          </div>
-
-          {panelLoading ? (
-            <div className={styles.emptyState}>Loading panel...</div>
-          ) : activeTab === "notifications" ? (
-            <div className={styles.feedList}>
-              <div className={styles.panelToolbar}>
-                <button
-                  className={styles.ghostButton}
-                  onClick={() =>
-                    fetch("/api/notifications/read-all", {
-                      method: "POST",
-                      credentials: "include",
-                    }).then(refreshData)
-                  }
-                >
-                  Mark all read
-                </button>
-              </div>
-
-              {notifications.length === 0 ? (
-                <div className={styles.emptyState}>No notifications yet.</div>
-              ) : (
-                notifications.map((item) => (
-                  <button
-                    key={item.id}
-                    className={`${styles.notificationItem} ${
-                      item.is_read
-                        ? styles.notificationRead
-                        : styles.notificationClickable
-                    }`}
-                    onClick={() => markNotificationRead(item.id)}
-                  >
-                    <div className={styles.notificationDot} />
-                    <div>
-                      <strong>
-                        {item.actor
-                          ? `${item.actor.first_name} ${item.actor.last_name}`
-                          : "Someone"}
-                      </strong>
-                      <p>
-                        {item.type.replaceAll("_", " ")}
-                        {" • "}
-                        {timeLabel(item.created_at)}
-                      </p>
-                    </div>
-                  </button>
-                ))
-              )}
+        {isSelf && (
+          <aside className={styles.panelCard}>
+            <div className={styles.panelHeader}>
+              <button
+                className={`${styles.panelButton} ${activeTab === "notifications" ? styles.panelButtonActive : ""}`}
+                onClick={() => setActiveTab("notifications")}
+              >
+                Notifications
+                {unreadCount > 0 && (
+                  <span className={styles.countBadge}>{unreadCount}</span>
+                )}
+              </button>
+              <button
+                className={`${styles.panelButton} ${activeTab === "requests" ? styles.panelButtonActive : ""}`}
+                onClick={() => setActiveTab("requests")}
+              >
+                Requests
+              </button>
             </div>
-          ) : (
-            <div className={styles.feedList}>
-              {requests.length === 0 ? (
-                <div className={styles.emptyState}>
-                  No pending follow requests.
+
+            {panelLoading ? (
+              <div className={styles.emptyState}>Loading panel...</div>
+            ) : activeTab === "notifications" ? (
+              <div className={styles.feedList}>
+                <div className={styles.panelToolbar}>
+                  <button
+                    className={styles.ghostButton}
+                    onClick={() =>
+                      fetch("/api/notifications/read-all", {
+                        method: "POST",
+                        credentials: "include",
+                      }).then(refreshData)
+                    }
+                  >
+                    Mark all read
+                  </button>
                 </div>
-              ) : (
-                requests.map((request) => (
-                  <div key={request.follow_id} className={styles.requestCard}>
-                    <div className={styles.requestUser}>
-                      <div className={styles.miniAvatar}>
-                        {request.follower.avatar_path ? (
-                          <img
-                            src={`http://localhost:8080/${request.follower.avatar_path}`}
-                            alt="avatar"
-                            className={styles.miniAvatarImage}
-                          />
-                        ) : (
-                          avatarFallback(request.follower)
-                        )}
-                      </div>
+
+                {notifications.length === 0 ? (
+                  <div className={styles.emptyState}>No notifications yet.</div>
+                ) : (
+                  notifications.map((item) => (
+                    <button
+                      key={item.id}
+                      className={`${styles.notificationItem} ${
+                        item.is_read
+                          ? styles.notificationRead
+                          : styles.notificationClickable
+                      }`}
+                      onClick={() => markNotificationRead(item.id)}
+                    >
+                      <div className={styles.notificationDot} />
                       <div>
                         <strong>
-                          {request.follower.first_name}{" "}
-                          {request.follower.last_name}
+                          {item.actor
+                            ? `${item.actor.first_name} ${item.actor.last_name}`
+                            : "Someone"}
                         </strong>
                         <p>
-                          {request.follower.nickname
-                            ? `@${request.follower.nickname}`
-                            : `User #${request.follower.id}`}
+                          {item.type.replaceAll("_", " ")}
+                          {" • "}
+                          {timeLabel(item.created_at)}
                         </p>
                       </div>
-                    </div>
-
-                    <div className={styles.requestActions}>
-                      <button
-                        className={styles.primaryButton}
-                        onClick={() =>
-                          followAction("/api/follow/requests/accept", {
-                            follow_id: request.follow_id,
-                          })
-                        }
-                      >
-                        Accept
-                      </button>
-                      <button
-                        className={styles.ghostButton}
-                        onClick={() =>
-                          followAction("/api/follow/requests/decline", {
-                            follow_id: request.follow_id,
-                          })
-                        }
-                      >
-                        Decline
-                      </button>
-                    </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className={styles.feedList}>
+                {requests.length === 0 ? (
+                  <div className={styles.emptyState}>
+                    No pending follow requests.
                   </div>
-                ))
-              )}
-            </div>
-          )}
-        </aside>
+                ) : (
+                  requests.map((request) => (
+                    <div key={request.follow_id} className={styles.requestCard}>
+                      <div className={styles.requestUser}>
+                        <div className={styles.miniAvatar}>
+                          {request.follower.avatar_path ? (
+                            <img
+                              src={`http://localhost:8080/${request.follower.avatar_path}`}
+                              alt="avatar"
+                              className={styles.miniAvatarImage}
+                            />
+                          ) : (
+                            avatarFallback(request.follower)
+                          )}
+                        </div>
+                        <div>
+                          <strong>
+                            {request.follower.first_name}{" "}
+                            {request.follower.last_name}
+                          </strong>
+                          <p>
+                            {request.follower.nickname
+                              ? `@${request.follower.nickname}`
+                              : `User #${request.follower.id}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className={styles.requestActions}>
+                        <button
+                          className={styles.primaryButton}
+                          onClick={() =>
+                            followAction("/api/follow/requests/accept", {
+                              follow_id: request.follow_id,
+                            })
+                          }
+                        >
+                          Accept
+                        </button>
+                        <button
+                          className={styles.ghostButton}
+                          onClick={() =>
+                            followAction("/api/follow/requests/decline", {
+                              follow_id: request.follow_id,
+                            })
+                          }
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );
