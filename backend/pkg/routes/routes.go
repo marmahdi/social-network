@@ -59,6 +59,10 @@ func Routes() {
 	// CREATE POST
 	http.HandleFunc("/api/create", handlers.CreatePostHandler)
 
+	//CHAT
+	http.HandleFunc("/api/messages",handlers.GetConversationHandler)
+	http.HandleFunc("/api/messages/contact",handlers.GetChatContactsHandler)
+
 	// WEBSOCKET
-	// http.HandleFunc("/ws",handlers.WSHandler)
+	http.HandleFunc("/ws",handlers.WSHandler)
 }
