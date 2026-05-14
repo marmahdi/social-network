@@ -45,7 +45,7 @@ func (c *Client) ReadPump() {
 		// Persist to DB
 		msgID := uuid.New().String()
 		now := time.Now().UTC()
-		msg.MessageID = msgID
+		msg.ID = msgID
 		msg.CreatedAt = now.Format(time.RFC3339)
 
 		db := sqlite.GetDB()
