@@ -13,6 +13,7 @@ func Routes() {
 	http.HandleFunc("/api/login", handlers.LoginHandler)
 	http.HandleFunc("/api/session", handlers.SessionHandler)
 	http.HandleFunc("/api/current", handlers.CurrentUserHandler)
+	http.HandleFunc("/api/users", handlers.AllUsersHandler)
 	http.HandleFunc("/api/profile", handlers.ProfileHandler)
 	http.HandleFunc("/api/profile/privacy", handlers.UpdatePrivacyHandler)
 	http.HandleFunc("/api/logout", handlers.LogoutHandler)

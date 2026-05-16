@@ -2,6 +2,7 @@ package ws
 
 import (
 	"encoding/json"
+	"sync"
 )
 
 type Hub struct {
@@ -9,6 +10,7 @@ type Hub struct {
 	broadcast  chan []byte
 	register   chan *Client
 	unregister chan *Client
+	mu         sync.RWMutex
 }
 
 type WSMessage struct {
@@ -16,43 +18,107 @@ type WSMessage struct {
 	SenderID    int64  `json:"sender_id"`
 	RecipientID int64  `json:"recipient_id"`
 	Content     string `json:"content"`
-	ID          string `json:"id,omitempty"` 
+	ID          string `json:"id,omitempty"`
 	CreatedAt   string `json:"created_at,omitempty"`
 }
 
-func NewHub() *Hub{
+type PresenceMessage struct {
+	Type   string `json:"type"`
+	UserID int64  `json:"user_id"`
+	Online bool   `json:"online"`
+}
+
+func NewHub() *Hub {
 	return &Hub{
-		broadcast: 	make(chan []byte,256),
-		register: 	make(chan *Client),
+		broadcast:  make(chan []byte, 256),
+		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		clients:    make(map[int64]map[*Client]bool),
 	}
 }
 
-func (h *Hub) Run(){
+func (h *Hub) IsOnline(userID int64) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients[userID]) > 0
+}
+
+func (h *Hub) OnlineUserIDs() map[int64]bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	result := make(map[int64]bool, len(h.clients))
+	for uid, conns := range h.clients {
+		if len(conns) > 0 {
+			result[uid] = true
+		}
+	}
+	return result
+}
+
+func (h *Hub) broadcastPresence(userID int64, online bool) {
+	data, err := json.Marshal(PresenceMessage{
+		Type:   "presence",
+		UserID: userID,
+		Online: online,
+	})
+	if err != nil {
+		return
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, conns := range h.clients {
+		for client := range conns {
+			select {
+			case client.send <- data:
+			default:
+			}
+		}
+	}
+}
+
+func (h *Hub) Run() {
 	for {
-		select{
+		select {
 		case client := <-h.register:
+			h.mu.Lock()
+			wasOffline := len(h.clients[client.userID]) == 0
 			if h.clients[client.userID] == nil {
 				h.clients[client.userID] = make(map[*Client]bool)
 			}
 			h.clients[client.userID][client] = true
+			h.mu.Unlock()
+
+			if wasOffline {
+				h.broadcastPresence(client.userID, true)
+			}
 
 		case client := <-h.unregister:
+			h.mu.Lock()
+			nowOffline := false
 			if connections, ok := h.clients[client.userID]; ok {
 				if _, exists := connections[client]; exists {
 					delete(connections, client)
 					close(client.send)
 					if len(connections) == 0 {
 						delete(h.clients, client.userID)
+						nowOffline = true
 					}
 				}
 			}
+			h.mu.Unlock()
+
+			if nowOffline {
+				h.broadcastPresence(client.userID, false)
+			}
+
 		case message := <-h.broadcast:
 			var msg WSMessage
 			if err := json.Unmarshal(message, &msg); err != nil {
 				continue
 			}
+
+			h.mu.Lock()
 			if recipientConns, ok := h.clients[msg.RecipientID]; ok {
 				for client := range recipientConns {
 					select {
@@ -82,6 +148,7 @@ func (h *Hub) Run(){
 					}
 				}
 			}
+			h.mu.Unlock()
 		}
 	}
 }

@@ -105,6 +105,54 @@ func CurrentUserHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func AllUsersHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	me, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	users, err := repositories.GetAllUsersBasic(me.ID)
+	if err != nil {
+		http.Error(w, "Failed to load users", http.StatusInternalServerError)
+		return
+	}
+
+	online := map[int64]bool{}
+	if GlobalHub != nil {
+		online = GlobalHub.OnlineUserIDs()
+	}
+
+	type UserInfo struct {
+		ID         int64   `json:"id"`
+		FirstName  string  `json:"first_name"`
+		LastName   string  `json:"last_name"`
+		Nickname   *string `json:"nickname,omitempty"`
+		AvatarPath *string `json:"avatar_path,omitempty"`
+		IsOnline   bool    `json:"is_online"`
+	}
+
+	result := make([]UserInfo, 0, len(users))
+	for _, u := range users {
+		result = append(result, UserInfo{
+			ID:         u.ID,
+			FirstName:  u.FirstName,
+			LastName:   u.LastName,
+			Nickname:   u.Nickname,
+			AvatarPath: u.AvatarPath,
+			IsOnline:   online[u.ID],
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
 func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

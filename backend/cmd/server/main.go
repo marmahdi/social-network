@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"social-network/pkg/db/sqlite"
+	"social-network/pkg/handlers"
 	"social-network/pkg/routes"
 )
 
@@ -44,6 +45,8 @@ func main() {
 	}
 
 	log.Println("Database is ready 🚀")
+
+	handlers.InitHub()
 
 	fs := http.FileServer(http.Dir("./uploads"))
 	http.Handle("/uploads/", http.StripPrefix("/uploads/", fs))

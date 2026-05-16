@@ -116,6 +116,39 @@ func GetUserByIdentifier(identifier string) (models.User, error) {
 	return GetUserByEmailOrNickname(identifier)
 }
 
+type UserSummary struct {
+	ID         int64
+	FirstName  string
+	LastName   string
+	Nickname   *string
+	AvatarPath *string
+}
+
+func GetAllUsersBasic(excludeID int64) ([]UserSummary, error) {
+	db := sqlite.GetDB()
+
+	rows, err := db.Query(`
+		SELECT id, first_name, last_name, nickname, avatar_path
+		FROM users
+		WHERE id != ?
+		ORDER BY first_name COLLATE NOCASE, last_name COLLATE NOCASE
+	`, excludeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []UserSummary
+	for rows.Next() {
+		var u UserSummary
+		if err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.Nickname, &u.AvatarPath); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, nil
+}
+
 func UpdateUserPrivacy(userID int64, isPublic bool) error {
 	db := sqlite.GetDB()
 
