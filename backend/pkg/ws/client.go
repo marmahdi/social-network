@@ -3,6 +3,7 @@ package ws
 import (
 	"encoding/json"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,10 +12,17 @@ import (
 	"social-network/pkg/db/sqlite"
 )
 
+const (
+	writeWait      = 10 * time.Second
+	pongWait       = 60 * time.Second
+	pingPeriod     = (pongWait * 9) / 10
+	maxMessageSize = 512 * 1024
+)
+
 type Client struct {
-	hub *Hub
-	conn *websocket.Conn
-	send chan []byte
+	hub    *Hub
+	conn   *websocket.Conn
+	send   chan []byte
 	userID int64
 }
 
@@ -23,6 +31,13 @@ func (c *Client) ReadPump() {
 		c.hub.unregister <- c
 		c.conn.Close()
 	}()
+
+	c.conn.SetReadLimit(maxMessageSize)
+	c.conn.SetReadDeadline(time.Now().Add(pongWait))
+	c.conn.SetPongHandler(func(string) error {
+		c.conn.SetReadDeadline(time.Now().Add(pongWait))
+		return nil
+	})
 
 	for {
 		_, raw, err := c.conn.ReadMessage()
@@ -39,10 +54,12 @@ func (c *Client) ReadPump() {
 			continue
 		}
 
-		// Enforce sender identity from the authenticated connection
+		if strings.TrimSpace(msg.Content) == "" {
+			continue
+		}
+
 		msg.SenderID = c.userID
 
-		// Persist to DB
 		msgID := uuid.New().String()
 		now := time.Now().UTC()
 		msg.ID = msgID
@@ -57,7 +74,6 @@ func (c *Client) ReadPump() {
 			log.Printf("ws: failed to save message: %v", dbErr)
 		}
 
-		// Re-marshal with server-assigned fields
 		enriched, err := json.Marshal(msg)
 		if err != nil {
 			continue
@@ -68,16 +84,28 @@ func (c *Client) ReadPump() {
 }
 
 func (c *Client) WritePump() {
+	ticker := time.NewTicker(pingPeriod)
 	defer func() {
+		ticker.Stop()
 		c.conn.Close()
 	}()
 
-	for message := range c.send {
-		err := c.conn.WriteMessage(websocket.TextMessage, message)
-		if err != nil {
-			return
+	for {
+		select {
+		case message, ok := <-c.send:
+			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if !ok {
+				c.conn.WriteMessage(websocket.CloseMessage, []byte{})
+				return
+			}
+			if err := c.conn.WriteMessage(websocket.TextMessage, message); err != nil {
+				return
+			}
+		case <-ticker.C:
+			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
 		}
 	}
-
-	c.conn.WriteMessage(websocket.CloseMessage, []byte{})
 }

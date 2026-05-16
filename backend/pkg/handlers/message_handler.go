@@ -70,7 +70,7 @@ func GetChatContactsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contactIDs, err := repositories.GetChatContacts(session.UserID)
+	rawContacts, err := repositories.GetChatContactsWithInfo(session.UserID)
 	if err != nil {
 		http.Error(w, "Failed to load contacts", http.StatusInternalServerError)
 		return
@@ -84,18 +84,14 @@ func GetChatContactsHandler(w http.ResponseWriter, r *http.Request) {
 		AvatarPath *string `json:"avatar_path,omitempty"`
 	}
 
-	contacts := make([]ContactInfo, 0, len(contactIDs))
-	for _, id := range contactIDs {
-		user, err := repositories.GetUserByID(id)
-		if err != nil {
-			continue
-		}
+	contacts := make([]ContactInfo, 0, len(rawContacts))
+	for _, c := range rawContacts {
 		contacts = append(contacts, ContactInfo{
-			ID:         user.ID,
-			FirstName:  user.FirstName,
-			LastName:   user.LastName,
-			Nickname:   user.Nickname,
-			AvatarPath: user.AvatarPath,
+			ID:         c.ID,
+			FirstName:  c.FirstName,
+			LastName:   c.LastName,
+			Nickname:   c.Nickname,
+			AvatarPath: c.AvatarPath,
 		})
 	}
 

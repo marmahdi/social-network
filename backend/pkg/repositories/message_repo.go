@@ -3,50 +3,37 @@ package repositories
 import (
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/models"
-
-	"github.com/google/uuid"
 )
 
-func SaveMessage(msg *models.Message)error{
-	db := sqlite.GetDB()
-	id := uuid.New().String()
-	msg.ID = id
-
-	_, err := db.Exec(`
-		INSERT INTO messages (id, sender_id, recipient_id, content, is_read, created_at)
-		VALUES (?, ?, ?, ?, 0, CURRENT_TIMESTAMP)
-	`, msg.ID, msg.SenderID, msg.RecipientID, msg.Content)
-	return err
-	
-}
-
-func GetConversation(userA,userB int64)([]models.Message,error){
+func GetConversation(userA, userB int64) ([]models.Message, error) {
 	db := sqlite.GetDB()
 
-	rows,err:= db.Query(`SELECT id, sender_id, recipient_id, content, is_read, created_at
-	FROM messages
-	WHERE group_id IS NULL
-		AND (
-		(sender_id = ? && recipient_id = ?)
-		OR (sender_id = ? && recipient_id = ?))
+	rows, err := db.Query(`
+		SELECT id, sender_id, recipient_id, content, is_read, created_at
+		FROM messages
+		WHERE group_id IS NULL
+			AND (
+				(sender_id = ? AND recipient_id = ?)
+				OR (sender_id = ? AND recipient_id = ?)
+			)
 		ORDER BY created_at ASC
 		LIMIT 100
-	`,userA,userB,userB,userA)
+	`, userA, userB, userB, userA)
 	if err != nil {
-		return nil,err
+		return nil, err
 	}
 	defer rows.Close()
 
 	var msgs []models.Message
-	for rows.Next(){
+	for rows.Next() {
 		var m models.Message
-		err := rows.Scan(&m.ID,&m.SenderID,&m.RecipientID,&m.Content,&m.IsRead,&m.CreatedAt)
-		if err != nil{
+		err := rows.Scan(&m.ID, &m.SenderID, &m.RecipientID, &m.Content, &m.IsRead, &m.CreatedAt)
+		if err != nil {
 			return nil, err
 		}
-		msgs=append(msgs, m)
+		msgs = append(msgs, m)
 	}
-	return msgs,nil
+	return msgs, nil
 }
 
 func MarkConversationRead(senderID, recipientID int64) error {
@@ -58,28 +45,36 @@ func MarkConversationRead(senderID, recipientID int64) error {
 	return err
 }
 
-func GetChatContacts(userID int64)([]int64,error){
+type ChatContactInfo struct {
+	ID         int64
+	FirstName  string
+	LastName   string
+	Nickname   *string
+	AvatarPath *string
+}
+
+func GetChatContactsWithInfo(userID int64) ([]ChatContactInfo, error) {
 	db := sqlite.GetDB()
-	rows,err:= db.Query(`
+	rows, err := db.Query(`
 		SELECT DISTINCT
-			CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS other_id
-		FROM messages
-		WHERE group_id IS NULL
-			AND (sender_id = ? OR recipient_id = ?)
-	`,userID,userID,userID)
+			u.id, u.first_name, u.last_name, u.nickname, u.avatar_path
+		FROM messages m
+		JOIN users u ON u.id = CASE WHEN m.sender_id = ? THEN m.recipient_id ELSE m.sender_id END
+		WHERE m.group_id IS NULL
+			AND (m.sender_id = ? OR m.recipient_id = ?)
+	`, userID, userID, userID)
 	if err != nil {
-		return nil,err
+		return nil, err
 	}
 	defer rows.Close()
-	var ids []int64
-	for rows.Next(){
-		var id int64
-		err := rows.Scan(&id)
-		if err != nil {
-			return nil ,err
+
+	var contacts []ChatContactInfo
+	for rows.Next() {
+		var c ChatContactInfo
+		if err := rows.Scan(&c.ID, &c.FirstName, &c.LastName, &c.Nickname, &c.AvatarPath); err != nil {
+			return nil, err
 		}
-		ids = append(ids, id)
+		contacts = append(contacts, c)
 	}
-	return ids,nil
-	
+	return contacts, nil
 }
