@@ -1,0 +1,275 @@
+/* PAGE LAYOUT */
+.container {
+    display: flex;
+    height: calc(100vh - 80px);
+    padding: 20px;
+    gap: 16px;
+}
+
+.loading {
+    padding: 20px;
+    color: var(--text-muted);
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 280px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.sidebarTitle {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-white);
+}
+
+.manualRow {
+    display: flex;
+    gap: 6px;
+}
+
+.manualInput {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: transparent;
+    color: var(--text-white);
+    font-size: 13px;
+}
+
+.manualInput::placeholder {
+    color: var(--text-muted);
+}
+
+.smallButton {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--primary-purple), var(--secondary-blue));
+    color: var(--text-white);
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.empty {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.contactList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.contact {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-white);
+    transition: background 0.15s;
+}
+
+.contact:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.contactActive {
+    background: linear-gradient(90deg, rgba(124, 58, 237, 0.25), rgba(59, 130, 246, 0.25));
+    border-color: rgba(124, 58, 237, 0.5);
+}
+
+.avatarWrap {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.avatarFallback {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-purple), var(--secondary-blue));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text-white);
+    font-weight: 600;
+}
+
+.dotOnline,
+.dotOffline {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-dark);
+}
+
+.dotOnline {
+    background: #4ade80;
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+}
+
+.dotOffline {
+    background: #6b7280;
+}
+
+.peerStatusOnline {
+    margin-left: 10px;
+    color: #4ade80;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.peerStatusOffline {
+    margin-left: 10px;
+    color: #9ca3af;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.contactName {
+    display: flex;
+    flex-direction: column;
+}
+
+.contactName span {
+    font-size: 14px;
+}
+
+.contactName small {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+/* CONVERSATION */
+.conversation {
+    flex: 1;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.conversationHeader {
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.peerName {
+    font-weight: 600;
+    color: var(--text-white);
+}
+
+.statusConnected {
+    color: #4ade80;
+    font-size: 12px;
+}
+
+.statusDisconnected {
+    color: #f87171;
+    font-size: 12px;
+}
+
+.messages {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 4px;
+}
+
+.bubble {
+    padding: 8px 12px;
+    border-radius: 14px;
+    max-width: 70%;
+    word-break: break-word;
+    color: var(--text-white);
+}
+
+.bubbleMine {
+    align-self: flex-end;
+    background: linear-gradient(135deg, var(--primary-purple), var(--secondary-blue));
+}
+
+.bubbleTheirs {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.bubble small {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 10px;
+}
+
+/* INPUT */
+.inputRow {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--input-border);
+    background: transparent;
+    color: var(--text-white);
+    font-size: 14px;
+}
+
+.input::placeholder {
+    color: var(--text-muted);
+}
+
+.sendButton {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--primary-purple), var(--secondary-blue));
+    color: var(--text-white);
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);
+}
+
+.sendButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+}

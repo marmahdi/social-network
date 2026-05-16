@@ -18,6 +18,7 @@ export default function ClientLayout({
   const navItems = [
     { name: "Feed", path: "/feed" },
     { name: "Post", path: "/post" },
+    { name: "Chat", path: "/chat" },
     { name: "Profile", path: "/profile" },
   ];
 
