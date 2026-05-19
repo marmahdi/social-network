@@ -42,7 +42,25 @@ type WSPresence = {
   online: boolean;
 };
 
-type WSIncoming = WSChat | WSPresence | { type: string };
+type WSIncoming = WSChat | WSPresence | WSNewUser | { type: string };
+
+type WSNewUser = {
+  type: "new_user";
+  id: number;
+  first_name: string;
+  last_name: string;
+  nickname?: string | null;
+  avatar_path?: string | null;
+};
+
+async function fetchUsers(): Promise<Contact[]> {
+  const res = await fetch("http://localhost:8080/api/users", {
+    credentials: "include",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
 
 export default function Chat() {
   const router = useRouter();
@@ -54,15 +72,32 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [wsReady, setWsReady] = useState(false);
+  const [unread, setUnread] = useState<Record<number, number>>({});
+  // tracks when each contact last sent/received a message so we can sort them
+  const [lastActivity, setLastActivity] = useState<Record<number, number>>({});
 
   const wsRef = useRef<WebSocket | null>(null);
   const activePeerRef = useRef<Contact | null>(null);
+  const meRef = useRef<CurrentUser | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollModeRef = useRef<"instant" | "smooth">("instant");
 
   useEffect(() => {
     activePeerRef.current = activePeer;
   }, [activePeer]);
 
+  useEffect(() => {
+    meRef.current = me;
+  }, [me]);
+
+  // Scroll to bottom whenever messages change, using the mode set by the caller
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: scrollModeRef.current,
+    });
+  }, [messages]);
+
+  // Initial load: fetch current user + contacts + open WS
   useEffect(() => {
     const init = async () => {
       const meRes = await fetch("http://localhost:8080/api/current", {
@@ -73,19 +108,16 @@ export default function Chat() {
         return;
       }
       const meData = await meRes.json();
-      setMe({
+      const currentUser: CurrentUser = {
         id: meData.id,
         first_name: meData.first_name,
         last_name: meData.last_name,
-      });
+      };
+      setMe(currentUser);
+      meRef.current = currentUser;
 
-      const usersRes = await fetch("http://localhost:8080/api/users", {
-        credentials: "include",
-      });
-      if (usersRes.ok) {
-        const data = await usersRes.json();
-        setContacts(Array.isArray(data) ? data : []);
-      }
+      const initial = await fetchUsers();
+      setContacts(initial);
 
       const ws = new WebSocket("ws://localhost:8080/ws");
       wsRef.current = ws;
@@ -102,6 +134,27 @@ export default function Chat() {
           return;
         }
 
+        // New user registered → add to contact list instantly
+        if (msg.type === "new_user") {
+          const u = msg as WSNewUser;
+          setContacts((prev) => {
+            if (prev.some((c) => c.id === u.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: u.id,
+                first_name: u.first_name,
+                last_name: u.last_name,
+                nickname: u.nickname,
+                avatar_path: u.avatar_path,
+                is_online: false,
+              },
+            ];
+          });
+          return;
+        }
+
+        // Presence update
         if (msg.type === "presence") {
           const p = msg as WSPresence;
           setContacts((prev) =>
@@ -119,29 +172,47 @@ export default function Chat() {
 
         if (msg.type !== "chat") return;
         const chat = msg as WSChat;
-
         const peer = activePeerRef.current;
-        if (!peer) return;
+        const currentMe = meRef.current;
+        if (!currentMe) return;
 
         const involvesActive =
-          (chat.sender_id === peer.id && chat.recipient_id === meData.id) ||
-          (chat.sender_id === meData.id && chat.recipient_id === peer.id);
+          peer &&
+          ((chat.sender_id === peer.id &&
+            chat.recipient_id === currentMe.id) ||
+            (chat.sender_id === currentMe.id &&
+              chat.recipient_id === peer.id));
 
-        if (!involvesActive) return;
+        // Bubble the contact to the top
+        const otherId =
+          chat.sender_id === currentMe.id
+            ? chat.recipient_id
+            : chat.sender_id;
+        setLastActivity((prev) => ({ ...prev, [otherId]: Date.now() }));
 
-        setMessages((prev) => {
-          if (chat.id && prev.some((p) => p.id === chat.id)) return prev;
-          return [
+        if (involvesActive) {
+          // Add to current conversation with smooth scroll
+          scrollModeRef.current = "smooth";
+          setMessages((prev) => {
+            if (chat.id && prev.some((p) => p.id === chat.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: chat.id,
+                sender_id: chat.sender_id,
+                recipient_id: chat.recipient_id,
+                content: chat.content,
+                created_at: chat.created_at || new Date().toISOString(),
+                // TODO add while typing and if seen !IMPORTANT
+              },
+            ];
+          });
+        } else if (chat.sender_id !== currentMe.id) {
+          setUnread((prev) => ({
             ...prev,
-            {
-              id: chat.id,
-              sender_id: chat.sender_id,
-              recipient_id: chat.recipient_id,
-              content: chat.content,
-              created_at: chat.created_at || new Date().toISOString(),
-            },
-          ];
-        });
+            [chat.sender_id]: (prev[chat.sender_id] ?? 0) + 1,
+          }));
+        }
       };
 
       setLoading(false);
@@ -154,13 +225,17 @@ export default function Chat() {
     };
   }, []);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   const openConversation = async (peer: Contact) => {
     setActivePeer(peer);
     setMessages([]);
+
+    // Clear unread badge for this contact
+    setUnread((prev) => {
+      const next = { ...prev };
+      delete next[peer.id];
+      return next;
+    });
 
     const res = await fetch(
       `http://localhost:8080/api/messages?with=${peer.id}`,
@@ -170,6 +245,8 @@ export default function Chat() {
     const data = await res.json();
     const history: Message[] = Array.isArray(data) ? data : [];
 
+    // Use instant scroll so history lands at bottom immediately
+    scrollModeRef.current = "instant";
     setMessages((prev) => {
       const historyIds = new Set(
         history.map((m) => m.id).filter(Boolean) as string[],
@@ -204,6 +281,16 @@ export default function Chat() {
 
   if (loading) return <p className={styles.loading}>Loading...</p>;
 
+  // Sort
+  const sortedContacts = [...contacts].sort((a, b) => {
+    const aTime = lastActivity[a.id] ?? 0;
+    const bTime = lastActivity[b.id] ?? 0;
+    if (bTime !== aTime) return bTime - aTime;
+    return `${a.first_name} ${a.last_name}`.localeCompare(
+      `${b.first_name} ${b.last_name}`,
+    );
+  });
+
   return (
     <div className={styles.container}>
       {/* SIDEBAR */}
@@ -211,11 +298,12 @@ export default function Chat() {
         <h3 className={styles.sidebarTitle}>Users</h3>
 
         <div className={styles.contactList}>
-          {contacts.length === 0 && (
+          {sortedContacts.length === 0 && (
             <small className={styles.empty}>No other users yet.</small>
           )}
-          {contacts.map((c) => {
+          {sortedContacts.map((c) => {
             const active = activePeer?.id === c.id;
+            const badge = unread[c.id] ?? 0;
             const className = active
               ? `${styles.contact} ${styles.contactActive}`
               : styles.contact;
@@ -253,6 +341,11 @@ export default function Chat() {
                     <small>{c.is_online ? "online" : "offline"}</small>
                   )}
                 </div>
+                {badge > 0 && (
+                  <span className={styles.unreadBadge}>
+                    {badge > 99 ? "99+" : badge}
+                  </span>
+                )}
               </button>
             );
           })}
