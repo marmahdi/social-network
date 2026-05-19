@@ -2,16 +2,33 @@ package ws
 
 import (
 	"encoding/json"
-	"log"
+	"sync"
 )
 
-// Message represents a WebSocket message with a type and payload
-type Message struct {
-	Type    string          `json:"type"` // notification, message, etc.
-	Payload json.RawMessage `json:"payload"`
+type Hub struct {
+	clients    map[int64]map[*Client]bool
+	broadcast  chan []byte
+	register   chan *Client
+	unregister chan *Client
+	mu         sync.RWMutex
 }
 
-// NotificationMessage represents a notification to be sent to a client
+type WSMessage struct {
+	Type        string `json:"type"`
+	SenderID    int64  `json:"sender_id"`
+	RecipientID int64  `json:"recipient_id"`
+	Content     string `json:"content"`
+	ID          string `json:"id,omitempty"`
+	CreatedAt   string `json:"created_at,omitempty"`
+}
+
+type PresenceMessage struct {
+	Type   string `json:"type"`
+	UserID int64  `json:"user_id"`
+	Online bool   `json:"online"`
+}
+
+// NotificationMessage represents a notification sent to a client over WebSocket
 type NotificationMessage struct {
 	ID            string `json:"id"`
 	Type          string `json:"type"`
@@ -23,89 +40,171 @@ type NotificationMessage struct {
 	CreatedAt     string `json:"created_at"`
 }
 
-type UserMessage struct {
-	UserID  string
-	Message []byte
-}
-
-type Hub struct {
-	// Map of user ID to list of connected clients
-	userClients map[string][]*Client
-	register    chan *Client
-	unregister  chan *Client
-	userMessage chan UserMessage
+// notificationEnvelope wraps a notification for the client
+type notificationEnvelope struct {
+	Type    string              `json:"type"`
+	Payload NotificationMessage `json:"payload"`
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		userClients: make(map[string][]*Client),
-		register:    make(chan *Client),
-		unregister:  make(chan *Client),
-		userMessage: make(chan UserMessage, 256),
+		broadcast:  make(chan []byte, 256),
+		register:   make(chan *Client),
+		unregister: make(chan *Client),
+		clients:    make(map[int64]map[*Client]bool),
 	}
+}
+
+func (h *Hub) IsOnline(userID int64) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients[userID]) > 0
+}
+
+func (h *Hub) OnlineUserIDs() map[int64]bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	result := make(map[int64]bool, len(h.clients))
+	for uid, conns := range h.clients {
+		if len(conns) > 0 {
+			result[uid] = true
+		}
+	}
+	return result
+}
+
+func (h *Hub) broadcastPresence(userID int64, online bool) {
+	data, err := json.Marshal(PresenceMessage{
+		Type:   "presence",
+		UserID: userID,
+		Online: online,
+	})
+	if err != nil {
+		return
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, conns := range h.clients {
+		for client := range conns {
+			select {
+			case client.send <- data:
+			default:
+			}
+		}
+	}
+}
+
+// BroadcastToAll sends a message to every connected client
+func (h *Hub) BroadcastToAll(data []byte) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, conns := range h.clients {
+		for client := range conns {
+			select {
+			case client.send <- data:
+			default:
+			}
+		}
+	}
+}
+
+// SendNotificationToUser sends a notification envelope to a specific user
+func (h *Hub) SendNotificationToUser(userID int64, notification NotificationMessage) error {
+	envelope := notificationEnvelope{
+		Type:    "notification",
+		Payload: notification,
+	}
+	data, err := json.Marshal(envelope)
+	if err != nil {
+		return err
+	}
+
+	h.mu.RLock()
+	conns := h.clients[userID]
+	h.mu.RUnlock()
+
+	for client := range conns {
+		select {
+		case client.send <- data:
+		default:
+		}
+	}
+	return nil
 }
 
 func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.register:
-			if client.userID != "" {
-				h.userClients[client.userID] = append(h.userClients[client.userID], client)
-				log.Printf("Client registered for user %s (total: %d)\n", client.userID, len(h.userClients[client.userID]))
+			h.mu.Lock()
+			wasOffline := len(h.clients[client.userID]) == 0
+			if h.clients[client.userID] == nil {
+				h.clients[client.userID] = make(map[*Client]bool)
 			}
+			h.clients[client.userID][client] = true
+			h.mu.Unlock()
+
+			if wasOffline {
+				h.broadcastPresence(client.userID, true)
+			}
+
 		case client := <-h.unregister:
-			if client.userID != "" {
-				clients := h.userClients[client.userID]
-				for i, c := range clients {
-					if c == client {
-						h.userClients[client.userID] = append(clients[:i], clients[i+1:]...)
-						close(client.send)
-						log.Printf("Client unregistered for user %s (total: %d)\n", client.userID, len(h.userClients[client.userID]))
-						if len(h.userClients[client.userID]) == 0 {
-							delete(h.userClients, client.userID)
-						}
-						break
+			h.mu.Lock()
+			nowOffline := false
+			if connections, ok := h.clients[client.userID]; ok {
+				if _, exists := connections[client]; exists {
+					delete(connections, client)
+					close(client.send)
+					if len(connections) == 0 {
+						delete(h.clients, client.userID)
+						nowOffline = true
 					}
 				}
 			}
-		case userMsg := <-h.userMessage:
-			if clients, exists := h.userClients[userMsg.UserID]; exists {
-				for _, client := range clients {
+			h.mu.Unlock()
+
+			if nowOffline {
+				h.broadcastPresence(client.userID, false)
+			}
+
+		case message := <-h.broadcast:
+			var msg WSMessage
+			if err := json.Unmarshal(message, &msg); err != nil {
+				continue
+			}
+
+			h.mu.Lock()
+			if recipientConns, ok := h.clients[msg.RecipientID]; ok {
+				for client := range recipientConns {
 					select {
-					case client.send <- userMsg.Message:
+					case client.send <- message:
 					default:
-						// Client's send channel is full, close and remove it
-						go func(c *Client) {
-							h.unregister <- c
-						}(client)
+						close(client.send)
+						delete(recipientConns, client)
+					}
+				}
+				if len(recipientConns) == 0 {
+					delete(h.clients, msg.RecipientID)
+				}
+			}
+
+			if msg.SenderID != msg.RecipientID {
+				if senderConns, ok := h.clients[msg.SenderID]; ok {
+					for client := range senderConns {
+						select {
+						case client.send <- message:
+						default:
+							close(client.send)
+							delete(senderConns, client)
+						}
+					}
+					if len(senderConns) == 0 {
+						delete(h.clients, msg.SenderID)
 					}
 				}
 			}
+			h.mu.Unlock()
 		}
 	}
-}
-
-// SendNotificationToUser sends a notification to a specific user
-func (h *Hub) SendNotificationToUser(userID string, notification NotificationMessage) error {
-	message := Message{
-		Type: "notification",
-	}
-	payload, err := json.Marshal(notification)
-	if err != nil {
-		log.Printf("Error marshaling notification: %v\n", err)
-		return err
-	}
-	message.Payload = payload
-
-	msgBytes, err := json.Marshal(message)
-	if err != nil {
-		log.Printf("Error marshaling message: %v\n", err)
-		return err
-	}
-
-	h.userMessage <- UserMessage{
-		UserID:  userID,
-		Message: msgBytes,
-	}
-	return nil
 }

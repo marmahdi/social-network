@@ -3,7 +3,6 @@ package ws
 import (
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/gorilla/websocket"
 )
@@ -12,28 +11,12 @@ var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
 	CheckOrigin: func(r *http.Request) bool {
-		return true
+		origin := r.Header.Get("Origin")
+		return origin == "http://localhost:3000"
 	},
 }
 
-// ServeWs handles WebSocket connections from authenticated users
-func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
-	// Extract user ID from request context or cookie
-	userID := r.URL.Query().Get("user_id")
-	if userID == "" {
-		// Try to get from headers 
-		userID = r.Header.Get("X-User-ID")
-	}
-
-	if userID == "" {
-		log.Println("WebSocket connection attempt without user_id")
-		http.Error(w, "Missing user_id parameter", http.StatusBadRequest)
-		return
-	}
-
-	// Trim whitespace
-	userID = strings.TrimSpace(userID)
-
+func ServeWs(hub *Hub, userID int64, w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println("Error upgrading to websocket:", err)
@@ -48,7 +31,6 @@ func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
 	}
 
 	client.hub.register <- client
-	log.Printf("WebSocket client connected for user: %s\n", userID)
 
 	go client.WritePump()
 	client.ReadPump()

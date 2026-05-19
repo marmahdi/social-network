@@ -167,7 +167,7 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 💾 Save to DB
-	_, err = repositories.CreateUser(user)
+	newUserID, err := repositories.CreateUser(user)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
 			log.Printf("❌ Registration conflict for email=%s nickname=%v: %v\n", email, nickPtr, err)
@@ -181,6 +181,29 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	log.Printf("✅ User created successfully: email=%s\n", email)
+
+	// 📡 Notify all connected clients about the new user
+	if GlobalHub != nil {
+		type NewUserEvent struct {
+			Type       string  `json:"type"`
+			ID         int64   `json:"id"`
+			FirstName  string  `json:"first_name"`
+			LastName   string  `json:"last_name"`
+			Nickname   *string `json:"nickname,omitempty"`
+			AvatarPath *string `json:"avatar_path,omitempty"`
+		}
+		event := NewUserEvent{
+			Type:       "new_user",
+			ID:         newUserID,
+			FirstName:  firstName,
+			LastName:   lastName,
+			Nickname:   nickPtr,
+			AvatarPath: avatarPath,
+		}
+		if data, err := json.Marshal(event); err == nil {
+			GlobalHub.BroadcastToAll(data)
+		}
+	}
 
 	// ✅ Response
 	w.WriteHeader(http.StatusCreated)

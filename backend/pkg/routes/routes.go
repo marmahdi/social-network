@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+
 func Routes(hub *ws.Hub) {
 	// Set the WebSocket hub in handlers package
 	handlers.WSHub = hub
@@ -16,6 +17,7 @@ func Routes(hub *ws.Hub) {
 	http.HandleFunc("/api/login", handlers.LoginHandler)
 	http.HandleFunc("/api/session", handlers.SessionHandler)
 	http.HandleFunc("/api/current", handlers.CurrentUserHandler)
+	http.HandleFunc("/api/users", handlers.AllUsersHandler)
 	http.HandleFunc("/api/profile", handlers.ProfileHandler)
 	http.HandleFunc("/api/profile/privacy", handlers.UpdatePrivacyHandler)
 	http.HandleFunc("/api/logout", handlers.LogoutHandler)
@@ -60,11 +62,13 @@ func Routes(hub *ws.Hub) {
 		http.NotFound(w, r)
 	})
 
-	// WEBSOCKET
-	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		ws.ServeWs(hub, w, r)
-	})
-
 	// CREATE POST
 	http.HandleFunc("/api/create", handlers.CreatePostHandler)
+
+	// CHAT
+	http.HandleFunc("/api/messages", handlers.GetConversationHandler)
+	http.HandleFunc("/api/messages/contact", handlers.GetChatContactsHandler)
+
+	// WEBSOCKET
+	http.HandleFunc("/ws", handlers.WSHandler)
 }

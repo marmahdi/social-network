@@ -2,9 +2,10 @@ package handlers
 
 import (
 	"log"
+	"strconv"
+
 	"social-network/pkg/repositories"
 	"social-network/pkg/ws"
-	"strconv"
 )
 
 // Global WebSocket hub reference (set by routes package)
@@ -17,8 +18,13 @@ func BroadcastNotification(userID string, notification ws.NotificationMessage) {
 		return
 	}
 
-	err := WSHub.SendNotificationToUser(userID, notification)
+	id, err := strconv.ParseInt(userID, 10, 64)
 	if err != nil {
+		log.Printf("BroadcastNotification: invalid userID %q: %v\n", userID, err)
+		return
+	}
+
+	if err := WSHub.SendNotificationToUser(id, notification); err != nil {
 		log.Printf("Error broadcasting notification to user %s: %v\n", userID, err)
 	} else {
 		log.Printf("Notification broadcast to user %s: type=%s\n", userID, notification.Type)
@@ -30,7 +36,6 @@ func GetActorName(actorID string) string {
 	if actorID == "" {
 		return ""
 	}
-	// Convert string ID to int64
 	id, err := strconv.ParseInt(actorID, 10, 64)
 	if err != nil {
 		log.Printf("Error parsing actor ID: %v\n", err)
