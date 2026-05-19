@@ -33,6 +33,12 @@
     align-items: center;
 }
 
+.rightSide {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 /* BASE BUTTON STYLE (matches your system) */
 .navButton {
   border: none;
@@ -45,6 +51,11 @@
   font-weight: 600;
   box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3);
   transition: 0.2s;
+}
+
+.navButton:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
 }
 
 /* HOVER EFFECT */

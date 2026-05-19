@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import FollowRequestsInbox from "@/components/profile/FollowRequestsInbox";
 import styles from "./profile.module.css";
 
 type UserSummary = {
@@ -331,7 +332,7 @@ export default function ProfilePage() {
 
   return (
     <div className={styles.feedContainer}>
-      {/* Orb — third one needs a real element since CSS only does ::before / ::after */}
+      {/* Orb ΓÇö third one needs a real element since CSS only does ::before / ::after */}
       <div className={styles.orbExtra} />
 
       <div className={styles.topBar}>
@@ -392,7 +393,7 @@ export default function ProfilePage() {
                   <span className={styles.pendingBadge}>Request pending</span>
                 )}
 
-                {/* 🔥 NEW TOGGLE */}
+                {/* ≡ƒöÑ NEW TOGGLE */}
                 {isSelf && (
                   <button
                     className={styles.ghostButton}
@@ -651,14 +652,14 @@ export default function ProfilePage() {
                     <div className={styles.infoField}>
                       <span className={styles.infoLabel}>Email</span>
                       <div className={styles.infoValue}>
-                        {profile.profile_info.email || "—"}
+                        {profile.profile_info.email || "ΓÇö"}
                       </div>
                     </div>
 
                     <div className={styles.infoField}>
                       <span className={styles.infoLabel}>Nickname</span>
                       <div className={styles.infoValue}>
-                        {profile.profile_info.nickname || "—"}
+                        {profile.profile_info.nickname || "ΓÇö"}
                       </div>
                     </div>
 
@@ -702,7 +703,7 @@ export default function ProfilePage() {
                     >
                       <span className={styles.infoLabel}>Bio</span>
                       <div className={styles.infoValue}>
-                        {profile.profile_info.about_me || "—"}
+                        {profile.profile_info.about_me || "ΓÇö"}
                       </div>
                     </div>
                   </div>
@@ -772,7 +773,7 @@ export default function ProfilePage() {
                         </strong>
                         <p>
                           {item.type.replaceAll("_", " ")}
-                          {" • "}
+                          {" ΓÇó "}
                           {timeLabel(item.created_at)}
                         </p>
                       </div>
@@ -782,63 +783,20 @@ export default function ProfilePage() {
               </div>
             ) : (
               <div className={styles.feedList}>
-                {requests.length === 0 ? (
-                  <div className={styles.emptyState}>
-                    No pending follow requests.
-                  </div>
-                ) : (
-                  requests.map((request) => (
-                    <div key={request.follow_id} className={styles.requestCard}>
-                      <div className={styles.requestUser}>
-                        <div className={styles.miniAvatar}>
-                          {request.follower.avatar_path ? (
-                            <img
-                              src={`http://localhost:8080/${request.follower.avatar_path}`}
-                              alt="avatar"
-                              className={styles.miniAvatarImage}
-                            />
-                          ) : (
-                            avatarFallback(request.follower)
-                          )}
-                        </div>
-                        <div>
-                          <strong>
-                            {request.follower.first_name}{" "}
-                            {request.follower.last_name}
-                          </strong>
-                          <p>
-                            {request.follower.nickname
-                              ? `@${request.follower.nickname}`
-                              : `User #${request.follower.id}`}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className={styles.requestActions}>
-                        <button
-                          className={styles.primaryButton}
-                          onClick={() =>
-                            followAction("/api/follow/requests/accept", {
-                              follow_id: request.follow_id,
-                            })
-                          }
-                        >
-                          Accept
-                        </button>
-                        <button
-                          className={styles.ghostButton}
-                          onClick={() =>
-                            followAction("/api/follow/requests/decline", {
-                              follow_id: request.follow_id,
-                            })
-                          }
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
+                <FollowRequestsInbox
+                  requests={requests}
+                  loading={panelLoading}
+                  onAccept={(followId) =>
+                    followAction("/api/follow/requests/accept", {
+                      follow_id: followId,
+                    })
+                  }
+                  onDecline={(followId) =>
+                    followAction("/api/follow/requests/decline", {
+                      follow_id: followId,
+                    })
+                  }
+                />
               </div>
             )}
           </aside>

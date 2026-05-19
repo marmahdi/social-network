@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/routes"
+	"social-network/pkg/ws"
 )
 
 func enableCORS(next http.Handler) http.Handler {
@@ -45,10 +46,15 @@ func main() {
 
 	log.Println("Database is ready 🚀")
 
+	// Initialize WebSocket hub
+	hub := ws.NewHub()
+	go hub.Run()
+	log.Println("WebSocket hub initialized 🔌")
+
 	fs := http.FileServer(http.Dir("./uploads"))
 	http.Handle("/uploads/", http.StripPrefix("/uploads/", fs))
 
-	routes.Routes()
+	routes.Routes(hub)
 
 	port := os.Getenv("PORT")
 	if port == "" {

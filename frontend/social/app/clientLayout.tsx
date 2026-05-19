@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "@/components/auth/LogoutButton";
+import NotificationBell from "@/components/notifications/NotificationBell";
 import styles from "./clientLayout.module.css";
 
 export default function ClientLayout({
@@ -38,7 +39,8 @@ export default function ClientLayout({
                   </Link>
                 ))}
 
-                <LogoutButton />
+              <NotificationBell />
+              <LogoutButton />
             </nav>
           </div>
         </header> 

@@ -138,13 +138,13 @@ The app will be available at:
 
 **Backend:**
 ```bash
-cd backend
-go run server.go
+cd backend/cmd/server
+go run main.go
 ```
 
 **Frontend:**
 ```bash
-cd frontend
+cd frontend/social
 npm install
 npm run dev
 ```

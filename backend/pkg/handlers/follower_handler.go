@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
 	"social-network/pkg/models"
 	"social-network/pkg/repositories"
+	"social-network/pkg/ws"
 )
 
 type followActionRequest struct {
@@ -76,6 +78,18 @@ func SendFollowRequestHandler(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:     follow.CreatedAt,
 	})
 
+	// Broadcast notification via WebSocket
+	BroadcastNotification(strconv.FormatInt(target.ID, 10), ws.NotificationMessage{
+		ID:            uuid.New().String(),
+		Type:          notificationType,
+		ActorID:       strconv.FormatInt(viewer.ID, 10),
+		ActorName:     GetActorName(strconv.FormatInt(viewer.ID, 10)),
+		ReferenceID:   follow.ID,
+		ReferenceType: "follow",
+		IsRead:        false,
+		CreatedAt:     follow.CreatedAt.Format(time.RFC3339),
+	})
+
 	response := map[string]interface{}{
 		"message": "Follow request sent",
 		"status":  status,
@@ -123,6 +137,18 @@ func UnfollowHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to unfollow", http.StatusInternalServerError)
 		return
 	}
+
+	// Broadcast unfollow notification via WebSocket
+	BroadcastNotification(strconv.FormatInt(target.ID, 10), ws.NotificationMessage{
+		ID:            uuid.New().String(),
+		Type:          "unfollow",
+		ActorID:       strconv.FormatInt(viewer.ID, 10),
+		ActorName:     GetActorName(strconv.FormatInt(viewer.ID, 10)),
+		ReferenceID:   strconv.FormatInt(viewer.ID, 10),
+		ReferenceType: "user",
+		IsRead:        false,
+		CreatedAt:     viewer.CreatedAt.Format(time.RFC3339),
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"message": "Unfollowed"})
@@ -178,6 +204,18 @@ func AcceptFollowRequestHandler(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:     follow.CreatedAt,
 	})
 
+	// Broadcast notification via WebSocket
+	BroadcastNotification(strconv.FormatInt(followerID, 10), ws.NotificationMessage{
+		ID:            uuid.New().String(),
+		Type:          notificationType,
+		ActorID:       strconv.FormatInt(viewer.ID, 10),
+		ActorName:     GetActorName(strconv.FormatInt(viewer.ID, 10)),
+		ReferenceID:   follow.ID,
+		ReferenceType: "follow",
+		IsRead:        false,
+		CreatedAt:     follow.CreatedAt.Format(time.RFC3339),
+	})
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"message": "Follow request accepted"})
 }
@@ -230,6 +268,18 @@ func DeclineFollowRequestHandler(w http.ResponseWriter, r *http.Request) {
 		ReferenceType: &referenceType,
 		IsRead:        false,
 		CreatedAt:     follow.CreatedAt,
+	})
+
+	// Broadcast notification via WebSocket
+	BroadcastNotification(strconv.FormatInt(followerID, 10), ws.NotificationMessage{
+		ID:            uuid.New().String(),
+		Type:          notificationType,
+		ActorID:       strconv.FormatInt(viewer.ID, 10),
+		ActorName:     GetActorName(strconv.FormatInt(viewer.ID, 10)),
+		ReferenceID:   follow.ID,
+		ReferenceType: "follow",
+		IsRead:        false,
+		CreatedAt:     follow.CreatedAt.Format(time.RFC3339),
 	})
 
 	w.Header().Set("Content-Type", "application/json")

@@ -3,10 +3,13 @@ package routes
 import (
 	"net/http"
 	"social-network/pkg/handlers"
+	"social-network/pkg/ws"
 	"strings"
 )
 
-func Routes() {
+func Routes(hub *ws.Hub) {
+	// Set the WebSocket hub in handlers package
+	handlers.WSHub = hub
 
 	// AUTH
 	http.HandleFunc("/api/register", handlers.RegisterHandler)
@@ -23,6 +26,7 @@ func Routes() {
 	http.HandleFunc("/api/follow/requests/inbox", handlers.FollowRequestsInboxHandler)
 	http.HandleFunc("/api/follow/requests/accept", handlers.AcceptFollowRequestHandler)
 	http.HandleFunc("/api/follow/requests/decline", handlers.DeclineFollowRequestHandler)
+	http.HandleFunc("/api/follow/status", handlers.CheckFollowStatusHandler)
 	http.HandleFunc("/api/followers", handlers.FollowersHandler)
 	http.HandleFunc("/api/following", handlers.FollowingHandler)
 
@@ -35,7 +39,7 @@ func Routes() {
 	// POSTS (base)
 	http.HandleFunc("/api/posts", handlers.GetPostsHandler)
 	http.HandleFunc("/api/posts/user", handlers.GetUserPostsHandler)
-	
+
 	// POSTS (dynamic routes)
 	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) {
 
@@ -54,6 +58,11 @@ func Routes() {
 		}
 
 		http.NotFound(w, r)
+	})
+
+	// WEBSOCKET
+	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		ws.ServeWs(hub, w, r)
 	})
 
 	// CREATE POST
