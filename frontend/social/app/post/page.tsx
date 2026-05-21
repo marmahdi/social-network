@@ -13,16 +13,24 @@ type User = {
   nickname?: string | null;
 };
 
+type GroupOption = {
+  id: string;
+  title?: string | null;
+  member_status?: string | null;
+};
+
 export default function CreatePostPage() {
   const router = useRouter();
 
   const [audienceOpen, setAudienceOpen] = useState(false);
-  const [audience, setAudience] = useState<"public" | "followers" | "private">(
-    "public",
-  );
+  const [audience, setAudience] = useState<
+    "public" | "followers" | "private" | "group"
+  >("public");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [followers, setFollowers] = useState<User[]>([]);
+  const [groups, setGroups] = useState<GroupOption[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
   const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
   const [showPicker, setShowPicker] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -73,7 +81,35 @@ export default function CreatePostPage() {
       setFollowers(data.followers || []);
     };
 
+    const fetchGroups = async () => {
+      const requestedGroupId = new URLSearchParams(window.location.search).get(
+        "group_id",
+      );
+
+      const res = await fetch("http://localhost:8080/api/groups", {
+        credentials: "include",
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+      const allowedGroups = Array.isArray(data)
+        ? data.filter((group: GroupOption) => group.member_status === "accepted")
+        : [];
+
+      setGroups(allowedGroups);
+
+      if (
+        requestedGroupId &&
+        allowedGroups.some((group: GroupOption) => group.id === requestedGroupId)
+      ) {
+        setAudience("group");
+        setSelectedGroupId(requestedGroupId);
+      }
+    };
+
     fetchFollowers();
+    fetchGroups();
     checkSession();
     fetchUser();
   }, []);
@@ -120,11 +156,21 @@ export default function CreatePostPage() {
     );
   };
 
+  const audienceLabel =
+    audience === "group"
+      ? "Sharing with a group"
+      : audience === "public"
+        ? "Sharing with everyone"
+        : `Sharing with ${audience}`;
+
   const handleSubmit = async () => {
     setError("");
 
     if (!title.trim()) return setError("Title required");
     if (!body.trim() && !file) return setError("Post cannot be empty");
+    if (audience === "group" && !selectedGroupId) {
+      return setError("Select a group");
+    }
 
     try {
       const formData = new FormData();
@@ -134,6 +180,10 @@ export default function CreatePostPage() {
       formData.append("privacy", audience);
 
       if (file) formData.append("media", file);
+
+      if (audience === "group") {
+        formData.append("group_id", selectedGroupId);
+      }
 
       if (audience === "private") {
         selectedUsers.forEach((id) =>
@@ -154,7 +204,7 @@ export default function CreatePostPage() {
         return;
       }
 
-      router.push("/feed");
+      router.push(audience === "group" ? `/groups/${selectedGroupId}` : "/feed");
     } catch {
       setError("Network error");
     }
@@ -173,7 +223,7 @@ export default function CreatePostPage() {
 
             <div className={styles.userDetails}>
               <div className={styles.userName}>{user?.first_name || "You"}</div>
-              <div className={styles.sharingScope}>Sharing with everyone</div>
+              <div className={styles.sharingScope}>{audienceLabel}</div>
             </div>
           </div>
 
@@ -275,9 +325,32 @@ export default function CreatePostPage() {
 
         {audienceOpen && (
           <div className={styles.audienceDropdown}>
-            <button onClick={() => setAudience("public")}>Public</button>
+            <button
+              onClick={() => {
+                setAudience("public");
+                setShowPicker(false);
+              }}
+            >
+              Public
+            </button>
 
-            <button onClick={() => setAudience("followers")}>Followers</button>
+            <button
+              onClick={() => {
+                setAudience("followers");
+                setShowPicker(false);
+              }}
+            >
+              Followers
+            </button>
+
+            <button
+              onClick={() => {
+                setAudience("group");
+                setShowPicker(false);
+              }}
+            >
+              Group
+            </button>
 
             <button
               onClick={() => {
@@ -290,6 +363,23 @@ export default function CreatePostPage() {
           </div>
         )}
       </div>
+
+      {audience === "group" && (
+        <div className={styles.groupTargetWrapper}>
+          <select
+            className={styles.groupSelect}
+            value={selectedGroupId}
+            onChange={(e) => setSelectedGroupId(e.target.value)}
+          >
+            <option value="">Select a group</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.title || "Untitled group"}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {showPicker && (
         <div className={styles.modalOverlay}>

@@ -36,6 +36,7 @@ func CreatePostHandler(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(r.FormValue("title"))
 	body := strings.TrimSpace(r.FormValue("body"))
 	privacy := strings.TrimSpace(r.FormValue("privacy"))
+	groupID := strings.TrimSpace(r.FormValue("group_id"))
 
 	if title == "" {
 		http.Error(w, "Title required", http.StatusBadRequest)
@@ -48,6 +49,17 @@ func CreatePostHandler(w http.ResponseWriter, r *http.Request) {
 		// valid
 	default:
 		privacy = "public"
+	}
+
+	var groupIDPtr *string
+	if groupID != "" {
+		isMember, err := repositories.IsAcceptedGroupMember(groupID, user.ID)
+		if err != nil || !isMember {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		groupIDPtr = &groupID
+		privacy = "group"
 	}
 
 	// -------------------------------------------------------
@@ -89,6 +101,7 @@ func CreatePostHandler(w http.ResponseWriter, r *http.Request) {
 	post := models.Post{
 		ID:        uuid.New().String(),
 		UserID:    user.ID,
+		GroupID:   groupIDPtr,
 		Title:     title,
 		Content:   body,
 		ImagePath: mediaPath,
@@ -149,12 +162,80 @@ func GetPostsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(buildFeedItems(posts))
+}
+
+func GetUserPostsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	viewer, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	identifier := strings.TrimSpace(r.URL.Query().Get("identifier"))
+
+	var targetUser models.User
+	if identifier == "" {
+		targetUser = viewer
+	} else {
+		targetUser, err = repositories.GetUserByIdentifier(identifier)
+		if err != nil {
+			http.Error(w, "User not found", http.StatusNotFound)
+			return
+		}
+	}
+
+	// Privacy gate: only allowed if viewer can see this profile
+	// (self, public profile, or accepted follower)
+	if targetUser.ID != viewer.ID && !targetUser.IsPublic {
+		follow, err := repositories.GetFollowByPair(viewer.ID, targetUser.ID)
+		if err != nil || follow.Status == nil || *follow.Status != "accepted" {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+	}
+
+	posts, err := repositories.GetPostsByUser(targetUser.ID, viewer.ID)
+	if err != nil {
+		http.Error(w, "Failed to fetch posts", http.StatusInternalServerError)
+		return
+	}
+
+	var response []models.FeedItem
+	for _, post := range posts {
+		response = append(response, models.FeedItem{
+			ID:        post.ID,
+			Title:     post.Title,
+			Content:   post.Content,
+			ImagePath: post.ImagePath,
+			Privacy:   post.Privacy,
+			CreatedAt: post.CreatedAt.Format("2006-01-02 15:04:05"),
+
+			UserID:     targetUser.ID,
+			FirstName:  targetUser.FirstName,
+			LastName:   targetUser.LastName,
+			AvatarPath: targetUser.AvatarPath,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+}
+
+func buildFeedItems(posts []models.Post) []models.FeedItem {
 	userCache := map[int64]models.User{}
 	var response []models.FeedItem
 
 	for _, post := range posts {
 		author, ok := userCache[post.UserID]
 		if !ok {
+			var err error
 			author, err = repositories.GetUserByID(post.UserID)
 			if err != nil {
 				continue
@@ -164,6 +245,7 @@ func GetPostsHandler(w http.ResponseWriter, r *http.Request) {
 
 		response = append(response, models.FeedItem{
 			ID:        post.ID,
+			GroupID:   post.GroupID,
 			Title:     post.Title,
 			Content:   post.Content,
 			ImagePath: post.ImagePath,
@@ -177,68 +259,31 @@ func GetPostsHandler(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	return response
 }
 
-func GetUserPostsHandler(w http.ResponseWriter, r *http.Request) {
-    if r.Method != http.MethodGet {
-        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-        return
-    }
-
-    viewer, err := GetUserFromRequest(r)
-    if err != nil {
-        http.Error(w, "Unauthorized", http.StatusUnauthorized)
-        return
-    }
-
-    identifier := strings.TrimSpace(r.URL.Query().Get("identifier"))
-
-    var targetUser models.User
-    if identifier == "" {
-        targetUser = viewer
-    } else {
-        targetUser, err = repositories.GetUserByIdentifier(identifier)
-        if err != nil {
-            http.Error(w, "User not found", http.StatusNotFound)
-            return
-        }
-    }
-
-    // Privacy gate: only allowed if viewer can see this profile
-    // (self, public profile, or accepted follower)
-    if targetUser.ID != viewer.ID && !targetUser.IsPublic {
-        follow, err := repositories.GetFollowByPair(viewer.ID, targetUser.ID)
-        if err != nil || follow.Status == nil || *follow.Status != "accepted" {
-            http.Error(w, "Forbidden", http.StatusForbidden)
-            return
-        }
-    }
-
-    posts, err := repositories.GetPostsByUser(targetUser.ID, viewer.ID)
-    if err != nil {
-        http.Error(w, "Failed to fetch posts", http.StatusInternalServerError)
-        return
-    }
-
-    var response []models.FeedItem
-    for _, post := range posts {
-        response = append(response, models.FeedItem{
-            ID:        post.ID,
-            Title:     post.Title,
-            Content:   post.Content,
-            ImagePath: post.ImagePath,
-            Privacy:   post.Privacy,
-            CreatedAt: post.CreatedAt.Format("2006-01-02 15:04:05"),
-
-            UserID:     targetUser.ID,
-            FirstName:  targetUser.FirstName,
-            LastName:   targetUser.LastName,
-            AvatarPath: targetUser.AvatarPath,
-        })
-    }
-
-    w.Header().Set("Content-Type", "application/json")
-    json.NewEncoder(w).Encode(response)
+func canViewPost(userID int64, post models.Post) bool {
+	if post.GroupID != nil && *post.GroupID != "" {
+		ok, err := repositories.IsAcceptedGroupMember(*post.GroupID, userID)
+		return err == nil && ok
+	}
+	if post.UserID == userID || post.Privacy == "public" {
+		return true
+	}
+	if post.Privacy == "followers" {
+		follow, err := repositories.GetFollowByPair(userID, post.UserID)
+		return err == nil && follow.Status != nil && *follow.Status == "accepted"
+	}
+	if post.Privacy == "private" {
+		posts, err := repositories.GetFeedForUser(userID)
+		if err != nil {
+			return false
+		}
+		for _, visible := range posts {
+			if visible.ID == post.ID {
+				return true
+			}
+		}
+	}
+	return false
 }

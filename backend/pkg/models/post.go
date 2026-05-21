@@ -22,6 +22,7 @@ type PostPrivacyTarget struct {
 
 type FeedItem struct {
 	ID        string  `json:"id"`
+	GroupID   *string `json:"group_id,omitempty"`
 	Title     string  `json:"title"`
 	Content   string  `json:"content"`
 	ImagePath *string `json:"image_path"`

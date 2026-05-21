@@ -14,6 +14,10 @@ type CurrentUser = {
 type NotificationItem = {
   id: string;
   type: string;
+  actor?: {
+    first_name: string;
+    last_name: string;
+  } | null;
   actor_id?: string | null;
   actor_name?: string | null;
   reference_id?: string | null;
@@ -47,13 +51,11 @@ export default function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [backendHost, setBackendHost] = useState("localhost");
+  const [backendHost] = useState(() =>
+    typeof window === "undefined" ? "localhost" : window.location.hostname,
+  );
   const panelRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
-
-  useEffect(() => {
-    setBackendHost(window.location.hostname);
-  }, []);
 
   const refreshNotifications = async () => {
     const [notificationsRes, unreadRes] = await Promise.all([
@@ -213,7 +215,12 @@ export default function NotificationBell() {
                 >
                   <div className={styles.dot} />
                   <div className={styles.notificationBody}>
-                    <strong>{item.actor_name || "Someone"}</strong>
+                    <strong>
+                      {item.actor_name ||
+                        (item.actor
+                          ? `${item.actor.first_name} ${item.actor.last_name}`
+                          : "Someone")}
+                    </strong>
                     <p>
                       {item.type.replaceAll("_", " ")}
                       {" • "}

@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-
 func Routes(hub *ws.Hub) {
 	// Set the WebSocket hub in handlers package
 	handlers.WSHub = hub
@@ -37,6 +36,11 @@ func Routes(hub *ws.Hub) {
 	http.HandleFunc("/api/notifications/unread-count", handlers.UnreadNotificationsCountHandler)
 	http.HandleFunc("/api/notifications/read", handlers.MarkNotificationReadHandler)
 	http.HandleFunc("/api/notifications/read-all", handlers.MarkAllNotificationsReadHandler)
+
+	// GROUPS
+	http.HandleFunc("/api/groups", handlers.GroupsHandler)
+	http.HandleFunc("/api/groups/", handlers.GroupRouteHandler)
+	http.HandleFunc("/api/events/", handlers.EventRouteHandler)
 
 	// POSTS (base)
 	http.HandleFunc("/api/posts", handlers.GetPostsHandler)

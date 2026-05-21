@@ -2,6 +2,7 @@
 package repositories
 
 import (
+	"database/sql"
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/models"
 )
@@ -11,11 +12,12 @@ func CreatePost(post models.Post) error {
 
 	_, err := db.Exec(`
 		INSERT INTO posts (
-			id, user_id, title, content, image_path, privacy, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?)
+			id, user_id, group_id, title, content, image_path, privacy, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		post.ID,
 		post.UserID,
+		post.GroupID,
 		post.Title,
 		post.Content,
 		post.ImagePath,
@@ -31,7 +33,7 @@ func GetAllPosts() ([]models.Post, error) {
 	db := sqlite.GetDB()
 
 	rows, err := db.Query(`
-		SELECT id, user_id, title, content, image_path, privacy, created_at
+		SELECT id, user_id, group_id, title, content, image_path, privacy, created_at
 		FROM posts
 		ORDER BY created_at DESC
 	`)
@@ -54,37 +56,52 @@ func GetFeedForUser(viewerID int64) ([]models.Post, error) {
 	db := sqlite.GetDB()
 
 	rows, err := db.Query(`
-		SELECT p.id, p.user_id, p.title, p.content, p.image_path, p.privacy, p.created_at
+		SELECT p.id, p.user_id, p.group_id, p.title, p.content, p.image_path, p.privacy, p.created_at
 		FROM posts p
 		WHERE
-			-- author always sees their own posts
-			p.user_id = ?
+			(
+				p.group_id IS NULL
+				AND (
+					-- author always sees their own posts
+					p.user_id = ?
 
-			-- public posts are visible to everyone
-			OR p.privacy = 'public'
+					-- public posts are visible to everyone
+					OR p.privacy = 'public'
 
-			-- followers-only: viewer must be an accepted follower of the author
-			OR (
-				p.privacy = 'followers'
-				AND EXISTS (
-					SELECT 1 FROM follows f
-					WHERE f.follower_id = ?
-					  AND f.followee_id = p.user_id
-					  AND f.status = 'accepted'
+					-- followers-only: viewer must be an accepted follower of the author
+					OR (
+						p.privacy = 'followers'
+						AND EXISTS (
+							SELECT 1 FROM follows f
+							WHERE f.follower_id = ?
+							  AND f.followee_id = p.user_id
+							  AND f.status = 'accepted'
+						)
+					)
+
+					-- private: viewer must be in the explicit allow-list
+					OR (
+						p.privacy = 'private'
+						AND EXISTS (
+							SELECT 1 FROM post_privacy_targets t
+							WHERE t.post_id = p.id
+							  AND t.user_id = ?
+						)
+					)
 				)
 			)
 
-			-- private: viewer must be in the explicit allow-list
 			OR (
-				p.privacy = 'private'
+				p.group_id IS NOT NULL
 				AND EXISTS (
-					SELECT 1 FROM post_privacy_targets t
-					WHERE t.post_id = p.id
-					  AND t.user_id = ?
+					SELECT 1 FROM group_members gm
+					WHERE gm.group_id = p.group_id
+					  AND gm.user_id = ?
+					  AND gm.status = 'accepted'
 				)
 			)
 		ORDER BY p.created_at DESC
-	`, viewerID, viewerID, viewerID)
+	`, viewerID, viewerID, viewerID, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -97,9 +114,10 @@ func GetPostsByUser(userID int64, viewerID int64) ([]models.Post, error) {
 	db := sqlite.GetDB()
 
 	rows, err := db.Query(`
-		SELECT id, user_id, title, content, image_path, privacy, created_at
+		SELECT id, user_id, group_id, title, content, image_path, privacy, created_at
 		FROM posts
 		WHERE user_id = ?
+		AND group_id IS NULL
 		AND (
 			-- author always sees their own posts
 			user_id = ?
@@ -146,6 +164,7 @@ func CountPostsByUser(userID int64, viewerID int64) (int, error) {
 		SELECT COUNT(*)
 		FROM posts
 		WHERE user_id = ?
+		AND group_id IS NULL
 		AND (
 			user_id = ?
 			OR privacy = 'public'
@@ -169,8 +188,54 @@ func CountPostsByUser(userID int64, viewerID int64) (int, error) {
 	return count, err
 }
 
+func GetPostByID(postID string) (models.Post, error) {
+	db := sqlite.GetDB()
+
+	rows, err := db.Query(`
+		SELECT id, user_id, group_id, title, content, image_path, privacy, created_at
+		FROM posts
+		WHERE id = ?
+		LIMIT 1
+	`, postID)
+	if err != nil {
+		return models.Post{}, err
+	}
+	defer rows.Close()
+
+	posts, err := scanPosts(rows)
+	if err != nil {
+		return models.Post{}, err
+	}
+	if len(posts) == 0 {
+		return models.Post{}, sql.ErrNoRows
+	}
+
+	return posts[0], nil
+}
+
+func GetPostsByGroup(groupID string) ([]models.Post, error) {
+	db := sqlite.GetDB()
+
+	rows, err := db.Query(`
+		SELECT id, user_id, group_id, title, content, image_path, privacy, created_at
+		FROM posts
+		WHERE group_id = ?
+		ORDER BY created_at DESC
+	`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanPosts(rows)
+}
+
 // scanPosts is a shared helper – note it now also scans the privacy column.
-func scanPosts(rows interface{ Next() bool; Scan(...interface{}) error; Close() error }) ([]models.Post, error) {
+func scanPosts(rows interface {
+	Next() bool
+	Scan(...interface{}) error
+	Close() error
+}) ([]models.Post, error) {
 	var posts []models.Post
 
 	for rows.Next() {
@@ -179,6 +244,7 @@ func scanPosts(rows interface{ Next() bool; Scan(...interface{}) error; Close() 
 		if err := rows.Scan(
 			&p.ID,
 			&p.UserID,
+			&p.GroupID,
 			&p.Title,
 			&p.Content,
 			&p.ImagePath,

@@ -28,6 +28,16 @@ func CreateCommentHandler(w http.ResponseWriter, r *http.Request) {
 	pathParts := strings.Split(r.URL.Path, "/")
 	postID := pathParts[3]
 
+	post, err := repositories.GetPostByID(postID)
+	if err != nil {
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+	if !canViewPost(user.ID, post) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
 	// ✅ IMPORTANT: multipart form
 	err = r.ParseMultipartForm(10 << 20)
 	if err != nil {
@@ -90,6 +100,11 @@ func CreateCommentHandler(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/posts/{id}/comments
 func GetCommentsByPost(w http.ResponseWriter, r *http.Request) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	pathParts := strings.Split(r.URL.Path, "/")
 	if len(pathParts) < 5 {
@@ -98,6 +113,15 @@ func GetCommentsByPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	postID := pathParts[3]
+	post, err := repositories.GetPostByID(postID)
+	if err != nil {
+		http.Error(w, "Post not found", http.StatusNotFound)
+		return
+	}
+	if !canViewPost(user.ID, post) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
 
 	comments, err := repositories.GetCommentsByPostID(postID)
 	if err != nil {

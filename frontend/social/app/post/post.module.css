@@ -708,3 +708,26 @@
     max-height: 320px;
   }
 }
+
+.groupTargetWrapper {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.groupSelect {
+  width: 100%;
+  max-width: 680px;
+  padding: 13px 24px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+
+.groupSelect option {
+  background: #0e0e1a;
+  color: white;
+}
