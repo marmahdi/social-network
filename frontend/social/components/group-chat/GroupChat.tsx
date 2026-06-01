@@ -193,7 +193,6 @@ export default function GroupChat({ groupId }: Props) {
           <button
             type="button"
             className={styles.emojiTrigger}
-            onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setShowEmoji((v) => !v)}
           >
             😊

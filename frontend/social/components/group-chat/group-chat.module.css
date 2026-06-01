@@ -91,6 +91,7 @@
 .emojiWrap {
     position: relative;
     flex-shrink: 0;
+    z-index: 100;
 }
 
 .emojiTrigger {

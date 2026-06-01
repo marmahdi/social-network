@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import styles from "./emoji-picker.module.css";
 
 const EMOJIS = [
   "😀","😂","😍","😎","🥺","😭","😅","🤣",
   "😊","😁","😢","😤","😡","🥳","🥰","🤩",
   "👍","👎","👋","🤝","🙏","👏","💪","✌️",
-  "❤️","🧡","💛","💚","💙","💜","💔","💯",
-  "🎉","🎊","🔥","✨","⭐","🌟","🎯","🚀",
+  "❤️","🧡","💛","💚","💙","💜","🩵","💔",
+  "🎉","💯","🔥","✨","⭐","🌟","🎯","🚀",
 ];
 
 interface Props {
@@ -17,33 +16,25 @@ interface Props {
 }
 
 export default function EmojiPicker({ onSelect, onClose }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  // Close when clicking outside
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [onClose]);
-
   return (
-    <div ref={ref} className={styles.picker}>
-      <div className={styles.grid}>
-        {EMOJIS.map((emoji) => (
-          <button
-            key={emoji}
-            className={styles.emojiBtn}
-            onClick={() => onSelect(emoji)}
-            type="button"
-          >
-            {emoji}
-          </button>
-        ))}
+    <>
+      {/* Full-screen backdrop — clicking anywhere outside closes the picker */}
+      <div className={styles.backdrop} onClick={onClose} />
+
+      <div className={styles.picker}>
+        <div className={styles.grid}>
+          {EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              className={styles.emojiBtn}
+              onClick={() => onSelect(emoji)}
+              type="button"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

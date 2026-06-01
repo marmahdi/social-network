@@ -412,7 +412,6 @@ export default function Chat() {
               <button
                 type="button"
                 className={styles.emojiTrigger}
-                onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => setShowEmoji((v) => !v)}
               >
                 😊

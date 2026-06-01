@@ -1,3 +1,10 @@
+/* Sits behind the picker but above everything else — click to close */
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+}
+
 .picker {
     position: absolute;
     bottom: calc(100% + 8px);
