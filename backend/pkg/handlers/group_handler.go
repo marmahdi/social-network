@@ -88,6 +88,11 @@ func GroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 			CreateGroupEventHandler(w, r, groupID)
 			return
 		}
+	case "chat":
+		if r.Method == http.MethodGet {
+			GroupChatHistoryHandler(w, r, groupID)
+			return
+		}
 	}
 
 	http.NotFound(w, r)
@@ -508,6 +513,28 @@ func RespondGroupEventHandler(w http.ResponseWriter, r *http.Request, eventID st
 	}
 
 	writeJSON(w, map[string]interface{}{"message": "RSVP saved", "response": eventResponse}, http.StatusOK)
+}
+
+func GroupChatHistoryHandler(w http.ResponseWriter, r *http.Request, groupID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if ok, err := repositories.IsAcceptedGroupMember(groupID, user.ID); err != nil || !ok {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	msgs, err := repositories.GetGroupMessages(groupID)
+	if err != nil {
+		http.Error(w, "Failed to load messages", http.StatusInternalServerError)
+		return
+	}
+	if msgs == nil {
+		msgs = []repositories.GroupChatMessage{}
+	}
+	writeJSON(w, msgs, http.StatusOK)
 }
 
 func isGroupCreator(groupID string, userID int64) bool {

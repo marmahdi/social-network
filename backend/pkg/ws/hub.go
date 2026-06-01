@@ -14,12 +14,16 @@ type Hub struct {
 }
 
 type WSMessage struct {
-	Type        string `json:"type"`
-	SenderID    int64  `json:"sender_id"`
-	RecipientID int64  `json:"recipient_id"`
-	Content     string `json:"content"`
-	ID          string `json:"id,omitempty"`
-	CreatedAt   string `json:"created_at,omitempty"`
+	Type            string  `json:"type"`
+	SenderID        int64   `json:"sender_id,omitempty"`
+	RecipientID     int64   `json:"recipient_id,omitempty"`
+	GroupID         string  `json:"group_id,omitempty"`
+	Content         string  `json:"content"`
+	ID              string  `json:"id,omitempty"`
+	CreatedAt       string  `json:"created_at,omitempty"`
+	SenderFirstName string  `json:"sender_first_name,omitempty"`
+	SenderLastName  string  `json:"sender_last_name,omitempty"`
+	SenderAvatar    *string `json:"sender_avatar,omitempty"`
 }
 
 type PresenceMessage struct {
@@ -87,6 +91,20 @@ func (h *Hub) broadcastPresence(userID int64, online bool) {
 	defer h.mu.Unlock()
 	for _, conns := range h.clients {
 		for client := range conns {
+			select {
+			case client.send <- data:
+			default:
+			}
+		}
+	}
+}
+
+// BroadcastToGroup sends a message to every connected client in a given set of user IDs
+func (h *Hub) BroadcastToGroup(memberIDs []int64, data []byte) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, uid := range memberIDs {
+		for client := range h.clients[uid] {
 			select {
 			case client.send <- data:
 			default:

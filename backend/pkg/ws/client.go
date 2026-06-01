@@ -10,6 +10,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"social-network/pkg/db/sqlite"
+	"social-network/pkg/repositories"
 )
 
 const (
@@ -59,27 +60,66 @@ func (c *Client) ReadPump() {
 		}
 
 		msg.SenderID = c.userID
-
 		msgID := uuid.New().String()
 		now := time.Now().UTC()
 		msg.ID = msgID
 		msg.CreatedAt = now.Format(time.RFC3339)
 
 		db := sqlite.GetDB()
-		_, dbErr := db.Exec(`
-			INSERT INTO messages (id, sender_id, recipient_id, content, is_read, created_at)
-			VALUES (?, ?, ?, ?, 0, ?)
-		`, msgID, msg.SenderID, msg.RecipientID, msg.Content, now)
-		if dbErr != nil {
-			log.Printf("ws: failed to save message: %v", dbErr)
-		}
 
-		enriched, err := json.Marshal(msg)
-		if err != nil {
-			continue
-		}
+		if msg.GroupID != "" {
+			// ── GROUP MESSAGE ──────────────────────────────────────────────
+			ok, err := repositories.IsAcceptedGroupMember(msg.GroupID, c.userID)
+			if err != nil || !ok {
+				continue
+			}
 
-		c.hub.broadcast <- enriched
+			// Enrich with sender name for display
+			if user, err := repositories.GetUserByID(c.userID); err == nil {
+				msg.SenderFirstName = user.FirstName
+				msg.SenderLastName = user.LastName
+				msg.SenderAvatar = user.AvatarPath
+			}
+
+			_, dbErr := db.Exec(`
+				INSERT INTO messages (id, sender_id, group_id, content, is_read, created_at)
+				VALUES (?, ?, ?, ?, 0, ?)
+			`, msgID, msg.SenderID, msg.GroupID, msg.Content, now)
+			if dbErr != nil {
+				log.Printf("ws: failed to save group message: %v", dbErr)
+			}
+
+			enriched, err := json.Marshal(msg)
+			if err != nil {
+				continue
+			}
+
+			memberIDs, err := repositories.GetAcceptedGroupMemberIDs(msg.GroupID)
+			if err != nil {
+				continue
+			}
+			c.hub.BroadcastToGroup(memberIDs, enriched)
+
+		} else {
+			// ── DIRECT MESSAGE ─────────────────────────────────────────────
+			if msg.RecipientID == 0 {
+				continue // malformed message — no recipient
+			}
+			_, dbErr := db.Exec(`
+				INSERT INTO messages (id, sender_id, recipient_id, content, is_read, created_at)
+				VALUES (?, ?, ?, ?, 0, ?)
+			`, msgID, msg.SenderID, msg.RecipientID, msg.Content, now)
+			if dbErr != nil {
+				log.Printf("ws: failed to save message: %v", dbErr)
+			}
+
+			enriched, err := json.Marshal(msg)
+			if err != nil {
+				continue
+			}
+
+			c.hub.broadcast <- enriched
+		}
 	}
 }
 

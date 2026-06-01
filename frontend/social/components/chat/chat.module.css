@@ -257,6 +257,30 @@
     display: flex;
     gap: 8px;
     margin-top: 10px;
+    align-items: center;
+}
+
+.emojiWrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.emojiTrigger {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+
+.emojiTrigger:hover {
+    background: rgba(255, 255, 255, 0.08);
 }
 
 .input {

@@ -27,19 +27,24 @@ func enableCORS(next http.Handler) http.Handler {
 }
 
 func main() {
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		log.Fatal("Failed to determine server path")
-	}
-
-	dbPath, err := filepath.Abs(filepath.Join(filepath.Dir(currentFile), "..", "..", "social-network.db"))
-	if err != nil {
-		log.Fatalf("Failed to resolve database path: %v", err)
+	// DB_PATH env var takes priority (used in Docker).
+	// Falls back to path relative to this source file for local dev.
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		_, currentFile, _, ok := runtime.Caller(0)
+		if !ok {
+			log.Fatal("Failed to determine server path")
+		}
+		var err error
+		dbPath, err = filepath.Abs(filepath.Join(filepath.Dir(currentFile), "..", "..", "social-network.db"))
+		if err != nil {
+			log.Fatalf("Failed to resolve database path: %v", err)
+		}
 	}
 
 	log.Printf("Using database file: %s\n", dbPath)
 
-	_, err = sqlite.InitDB(dbPath)
+	_, err := sqlite.InitDB(dbPath)
 	if err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}

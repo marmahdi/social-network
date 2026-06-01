@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./chat.module.css";
+import EmojiPicker from "@/components/emoji-picker/EmojiPicker";
 
 type CurrentUser = {
   id: number;
@@ -31,6 +32,7 @@ type WSChat = {
   type: "chat";
   sender_id: number;
   recipient_id: number;
+  group_id?: string;
   content: string;
   id?: string;
   created_at?: string;
@@ -75,6 +77,7 @@ export default function Chat() {
   const [unread, setUnread] = useState<Record<number, number>>({});
   // tracks when each contact last sent/received a message so we can sort them
   const [lastActivity, setLastActivity] = useState<Record<number, number>>({});
+  const [showEmoji, setShowEmoji] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const activePeerRef = useRef<Contact | null>(null);
@@ -172,6 +175,8 @@ export default function Chat() {
 
         if (msg.type !== "chat") return;
         const chat = msg as WSChat;
+        // ignore group messages — handled by GroupChat component
+        if (chat.group_id) return;
         const peer = activePeerRef.current;
         const currentMe = meRef.current;
         if (!currentMe) return;
@@ -403,6 +408,22 @@ export default function Chat() {
 
         {activePeer && (
           <div className={styles.inputRow}>
+            <div className={styles.emojiWrap}>
+              <button
+                type="button"
+                className={styles.emojiTrigger}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setShowEmoji((v) => !v)}
+              >
+                😊
+              </button>
+              {showEmoji && (
+                <EmojiPicker
+                  onSelect={(e) => setInput((v) => v + e)}
+                  onClose={() => setShowEmoji(false)}
+                />
+              )}
+            </div>
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}

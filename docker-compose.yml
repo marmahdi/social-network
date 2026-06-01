@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: social-backend
+    ports:
+      - "8080:8080"
+    environment:
+      # Store DB in a dedicated data volume so it survives rebuilds
+      DB_PATH: /data/social-network.db
+      MIGRATIONS_PATH: /app/pkg/db/migrations/sqlite
+    volumes:
+      - backend-db:/data
+      - backend-uploads:/app/uploads
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend/social
+      dockerfile: Dockerfile
+      args:
+        # Tells Next.js server-side rewrites where the backend is inside Docker
+        BACKEND_URL: http://backend:8080
+    container_name: social-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      BACKEND_URL: http://backend:8080
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backend-db:
+  backend-uploads:

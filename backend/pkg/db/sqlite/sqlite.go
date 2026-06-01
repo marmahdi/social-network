@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -49,14 +50,18 @@ func runMigrations(db *sql.DB) error {
 		return fmt.Errorf("error creating migration driver: %w", err)
 	}
 
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		return fmt.Errorf("failed to determine migrations path")
-	}
-
-	path, err := filepath.Abs(filepath.Join(filepath.Dir(currentFile), "..", "migrations", "sqlite"))
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path: %w", err)
+	// MIGRATIONS_PATH env var takes priority (used in Docker).
+	// Falls back to path relative to this source file for local dev.
+	path := os.Getenv("MIGRATIONS_PATH")
+	if path == "" {
+		_, currentFile, _, ok := runtime.Caller(0)
+		if !ok {
+			return fmt.Errorf("failed to determine migrations path")
+		}
+		path, err = filepath.Abs(filepath.Join(filepath.Dir(currentFile), "..", "migrations", "sqlite"))
+		if err != nil {
+			return fmt.Errorf("failed to get absolute path: %w", err)
+		}
 	}
 
 	path = filepath.ToSlash(path)

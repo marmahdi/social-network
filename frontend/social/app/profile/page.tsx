@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import FollowRequestsInbox from "@/components/profile/FollowRequestsInbox";
 import styles from "./profile.module.css";
@@ -81,7 +81,16 @@ export function timeLabel(value: string) {
   return `${days}d ago`;
 }
 
+// useSearchParams() requires a Suspense boundary in Next.js static builds
 export default function ProfilePage() {
+  return (
+    <Suspense fallback={<div className={styles.page}>Loading...</div>}>
+      <ProfilePageInner />
+    </Suspense>
+  );
+}
+
+function ProfilePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 

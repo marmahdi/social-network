@@ -1,9 +1,62 @@
 package repositories
 
 import (
+	"database/sql"
+	"time"
+
 	"social-network/pkg/db/sqlite"
 	"social-network/pkg/models"
 )
+
+type GroupChatMessage struct {
+	ID              string    `json:"id"`
+	SenderID        int64     `json:"sender_id"`
+	SenderFirstName string    `json:"sender_first_name"`
+	SenderLastName  string    `json:"sender_last_name"`
+	SenderAvatar    *string   `json:"sender_avatar,omitempty"`
+	GroupID         string    `json:"group_id"`
+	Content         string    `json:"content"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+func GetGroupMessages(groupID string) ([]GroupChatMessage, error) {
+	db := sqlite.GetDB()
+	rows, err := db.Query(`
+		SELECT m.id, m.sender_id, u.first_name, u.last_name, u.avatar_path,
+		       m.group_id, m.content, m.created_at
+		FROM messages m
+		JOIN users u ON u.id = m.sender_id
+		WHERE m.group_id = ?
+		ORDER BY m.created_at ASC
+		LIMIT 100
+	`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var msgs []GroupChatMessage
+	for rows.Next() {
+		var msg GroupChatMessage
+		var avatar sql.NullString
+		var content sql.NullString
+		if err := rows.Scan(
+			&msg.ID, &msg.SenderID,
+			&msg.SenderFirstName, &msg.SenderLastName, &avatar,
+			&msg.GroupID, &content, &msg.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		if avatar.Valid {
+			msg.SenderAvatar = &avatar.String
+		}
+		if content.Valid {
+			msg.Content = content.String
+		}
+		msgs = append(msgs, msg)
+	}
+	return msgs, nil
+}
 
 func GetConversation(userA, userB int64) ([]models.Message, error) {
 	db := sqlite.GetDB()

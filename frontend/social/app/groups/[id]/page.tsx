@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import styles from "../groups.module.css";
+import GroupChat from "@/components/group-chat/GroupChat";
 
 type Group = {
   id: string;
@@ -365,6 +366,11 @@ export default function GroupDetailPage() {
                   </article>
                 ))}
               </div>
+            </section>
+
+            <section className={styles.detailPanel}>
+              <h2>Chat</h2>
+              <GroupChat groupId={groupId} />
             </section>
 
             <section className={`${styles.detailPanel} ${styles.postsPanel}`}>
