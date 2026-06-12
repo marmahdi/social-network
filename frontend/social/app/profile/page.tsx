@@ -60,6 +60,14 @@ type NotificationItem = {
   created_at: string;
 };
 
+type ProfilePost = {
+  id: string;
+  title: string;
+  content: string;
+  image_path?: string | null;
+  created_at: string;
+};
+
 function avatarFallback(user: UserSummary) {
   return (
     `${user.first_name?.[0] || ""}${user.last_name?.[0] || ""}`.toUpperCase() ||
@@ -79,6 +87,19 @@ export function timeLabel(value: string) {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   return `${days}d ago`;
+}
+
+export function formatPostDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 // useSearchParams() requires a Suspense boundary in Next.js static builds
@@ -102,7 +123,7 @@ function ProfilePageInner() {
   const [activeList, setActiveList] = useState<
     "followers" | "following" | "posts" | "info" | null
   >(null);
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [updatingPrivacy, setUpdatingPrivacy] = useState(false);
   const [query, setQuery] = useState(initialIdentifier);
   const [activeIdentifier, setActiveIdentifier] = useState(initialIdentifier);
@@ -324,6 +345,23 @@ function ProfilePageInner() {
     if (res.ok) {
       const data = await res.json();
       setPosts(Array.isArray(data) ? data : []);
+    }
+  };
+
+  const deletePost = async (postId: string) => {
+    const res = await fetch(`/api/posts/${postId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (!res.ok) return;
+
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+    if (profile) {
+      setProfile({
+        ...profile,
+        posts_count: Math.max(0, profile.posts_count - 1),
+      });
     }
   };
 
@@ -635,7 +673,17 @@ function ProfilePageInner() {
                   ) : (
                     posts.map((post) => (
                       <div key={post.id} className={styles.postCard}>
-                        <h4>{post.title}</h4>
+                        <div className={styles.postCardHeader}>
+                          <h4>{post.title}</h4>
+                          {isSelf && (
+                            <button
+                              className={styles.deletePostButton}
+                              onClick={() => deletePost(post.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                         <p>{post.content}</p>
 
                         {post.image_path && (
@@ -646,7 +694,7 @@ function ProfilePageInner() {
                           />
                         )}
 
-                        <small>{timeLabel(post.created_at)}</small>
+                        <small>{formatPostDate(post.created_at)}</small>
                       </div>
                     ))
                   )}

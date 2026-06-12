@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import styles from "../groups.module.css";
 import GroupChat from "@/components/group-chat/GroupChat";
@@ -16,6 +16,7 @@ type Group = {
   member_status?: string | null;
   member_count: number;
   is_creator: boolean;
+  created_at?: string;
 };
 
 type User = {
@@ -24,6 +25,10 @@ type User = {
   last_name: string;
   nickname?: string | null;
   avatar_path?: string | null;
+};
+
+type CurrentUser = {
+  id: number;
 };
 
 type JoinRequest = {
@@ -46,11 +51,26 @@ type EventItem = {
 
 type Post = {
   id: string;
+  user_id?: number;
   title: string;
   content: string;
+  image_path?: string | null;
   created_at: string;
   first_name: string;
   last_name: string;
+  avatar_path?: string | null;
+};
+
+type Comment = {
+  id: string;
+  post_id: string;
+  user_id: number;
+  content?: string;
+  image_path?: string | null;
+  created_at: string;
+  first_name: string;
+  last_name: string;
+  avatar_path?: string | null;
 };
 
 type GroupMember = {
@@ -61,8 +81,27 @@ type GroupMember = {
   created_at: string;
 };
 
+type GroupTab = "posts" | "members" | "events" | "settings";
+
 function userInitials(user: User) {
   return `${user.first_name?.[0] || ""}${user.last_name?.[0] || ""}`.toUpperCase();
+}
+
+function postInitials(post: Post) {
+  return `${post.first_name?.[0] || ""}${post.last_name?.[0] || ""}`.toUpperCase();
+}
+
+function formatPostDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 function GroupMembersEmptyState({ onInvite }: { onInvite: () => void }) {
@@ -90,20 +129,32 @@ export default function GroupDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const groupId = params.id;
+  const commentFileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const [group, setGroup] = useState<Group | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [openComments, setOpenComments] = useState<string | null>(null);
+  const [comments, setComments] = useState<Record<string, Comment[]>>({});
+  const [newComment, setNewComment] = useState<Record<string, string>>({});
+  const [selectedCommentFile, setSelectedCommentFile] = useState<Record<string, File | null>>({});
   const [inviteUserId, setInviteUserId] = useState("");
   const [eventTitle, setEventTitle] = useState("");
   const [eventDescription, setEventDescription] = useState("");
   const [eventTime, setEventTime] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [eventOpen, setEventOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<GroupTab>("posts");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [userSearch, setUserSearch] = useState("");
   const [error, setError] = useState("");
+  const [nowMs, setNowMs] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const isMember = group?.member_status === "accepted";
@@ -125,7 +176,19 @@ export default function GroupDetailPage() {
 
     const data = await res.json();
     setGroup(data);
+    setEditTitle(data.title || "");
+    setEditDescription(data.description || "");
     return data as Group;
+  };
+
+  const loadCurrentUser = async () => {
+    const res = await fetch("http://localhost:8080/api/current", {
+      credentials: "include",
+    });
+
+    if (res.ok) {
+      setCurrentUser(await res.json());
+    }
   };
 
   const loadMemberData = async () => {
@@ -175,8 +238,10 @@ export default function GroupDetailPage() {
   useEffect(() => {
     const init = async () => {
       const loadedGroup = await loadGroup();
+      await loadCurrentUser();
       if (loadedGroup?.member_status === "accepted") await loadMemberData();
       if (loadedGroup?.is_creator) await loadJoinRequests();
+      setNowMs(Date.now());
       setLoading(false);
     };
 
@@ -188,6 +253,15 @@ export default function GroupDetailPage() {
       method: "POST",
       credentials: "include",
     });
+    if (res.ok) await loadGroup();
+  };
+
+  const cancelJoinRequest = async () => {
+    const res = await fetch(`http://localhost:8080/api/groups/${groupId}/join`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
     if (res.ok) await loadGroup();
   };
 
@@ -263,6 +337,7 @@ export default function GroupDetailPage() {
       setEventTitle("");
       setEventDescription("");
       setEventTime("");
+      setEventOpen(false);
       await loadMemberData();
     }
   };
@@ -282,9 +357,157 @@ export default function GroupDetailPage() {
     if (res.ok) await loadMemberData();
   };
 
+  const updateGroup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (!editTitle.trim()) {
+      setError("Group name required");
+      return;
+    }
+
+    try {
+      const res = await fetch(`http://localhost:8080/api/groups/${groupId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          title: editTitle,
+          description: editDescription,
+        }),
+      });
+
+      if (!res.ok) {
+        setError("Failed to update group");
+        return;
+      }
+    } catch {
+      setError("Failed to update group");
+      return;
+    }
+
+    await loadGroup();
+  };
+
+  const removeMember = async (membershipId: string) => {
+    const res = await fetch(
+      `http://localhost:8080/api/groups/${groupId}/members/${membershipId}`,
+      {
+        method: "DELETE",
+        credentials: "include",
+      },
+    );
+
+    if (res.ok) {
+      await loadMemberData();
+    }
+  };
+
+  const leaveGroup = async () => {
+    const res = await fetch(`http://localhost:8080/api/groups/${groupId}/membership`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (res.ok) router.push("/groups");
+  };
+
+  const deleteGroup = async () => {
+    if (!deleteConfirmOpen) {
+      setDeleteConfirmOpen(true);
+      return;
+    }
+
+    const res = await fetch(`http://localhost:8080/api/groups/${groupId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (res.ok) {
+      router.push("/groups");
+      return;
+    }
+
+    setError("Failed to delete group");
+  };
+
+  const toggleComments = async (postId: string) => {
+    if (openComments === postId) {
+      setOpenComments(null);
+      return;
+    }
+
+    setOpenComments(postId);
+
+    if (!comments[postId]) {
+      const res = await fetch(`http://localhost:8080/api/posts/${postId}/comments`, {
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setComments((prev) => ({ ...prev, [postId]: Array.isArray(data) ? data : [] }));
+    }
+  };
+
+  const submitComment = async (postId: string) => {
+    const content = newComment[postId] || "";
+    const file = selectedCommentFile[postId];
+    if (!content.trim() && !file) return;
+
+    const formData = new FormData();
+    formData.append("content", content);
+    if (file) formData.append("media", file);
+
+    const res = await fetch(`http://localhost:8080/api/posts/${postId}/comments`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+    if (!res.ok) return;
+
+    const data = await res.json();
+    setComments((prev) => ({
+      ...prev,
+      [postId]: [...(prev[postId] || []), data],
+    }));
+    setNewComment((prev) => ({ ...prev, [postId]: "" }));
+    setSelectedCommentFile((prev) => ({ ...prev, [postId]: null }));
+    if (commentFileRefs.current[postId]) {
+      commentFileRefs.current[postId]!.value = "";
+    }
+  };
+
+  const deletePost = async (postId: string) => {
+    const res = await fetch(`http://localhost:8080/api/posts/${postId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (!res.ok) return;
+
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+    setComments((prev) => {
+      const next = { ...prev };
+      delete next[postId];
+      return next;
+    });
+    if (openComments === postId) setOpenComments(null);
+  };
+
+  const canDeletePost = (post: Post) =>
+    Boolean(group?.is_creator || (currentUser && post.user_id === currentUser.id));
+
   const acceptedMembers = members.filter((member) => member.status === "accepted");
   const extraMembers = acceptedMembers.filter((member) => member.role !== "creator");
   const pendingInvites = members.filter((member) => member.status === "invited");
+  const creatorMember = acceptedMembers.find((member) => member.role === "creator");
+  const upcomingEvents = events.filter((event) => {
+    if (!event.event_time) return true;
+    return new Date(event.event_time).getTime() >= nowMs;
+  });
+  const pastEvents = events.filter((event) => {
+    if (!event.event_time) return false;
+    return new Date(event.event_time).getTime() < nowMs;
+  });
   const inviteCandidates = users.filter((user) => {
     const query = userSearch.trim().toLowerCase();
     const alreadyInGroup = members.some((member) => member.user.id === user.id);
@@ -295,14 +518,30 @@ export default function GroupDetailPage() {
   if (loading) return <p className={styles.loadingText}>Loading...</p>;
   if (!group) return <p className={styles.loadingText}>{error || "Group not found"}</p>;
 
+  const membershipLabel = group.is_creator
+    ? "Creator"
+    : group.member_status === "accepted"
+      ? "Member"
+      : group.member_status === "pending"
+        ? "Pending Request"
+        : group.member_status === "invited"
+          ? "Invited"
+          : "";
+
   return (
     <div className={styles.detailPage}>
+      <div className={styles.orbExtra} />
       <Link className={styles.backLink} href="/groups">
         Back to groups
       </Link>
 
-      <header className={styles.detailHeader}>
-        <div>
+      <header className={styles.groupCover}>
+        <div className={styles.groupCoverMark}>
+          {(group.title || "G").slice(0, 1).toUpperCase()}
+        </div>
+
+        <div className={styles.groupCoverBody}>
+          <span className={styles.groupEyebrow}>Community group</span>
           <h1>{group.title || "Untitled group"}</h1>
           <p>
             Created by {group.creator_first_name} {group.creator_last_name} ·{" "}
@@ -312,34 +551,97 @@ export default function GroupDetailPage() {
         </div>
 
         <div className={styles.actionRow}>
-          {!group.is_creator && !group.member_status && (
-            <button onClick={requestJoin}>Request to join</button>
+          {membershipLabel && (
+            <span className={styles.status}>{membershipLabel}</span>
           )}
-          {isInvited && (
-            <>
-              <button onClick={() => respondInvite(true)}>Accept invite</button>
-              <button onClick={() => respondInvite(false)}>Decline invite</button>
-            </>
-          )}
-          {group.is_creator && <span className={styles.status}>creator</span>}
-          {group.member_status && (
-            <span className={styles.status}>{group.member_status}</span>
+          {isMember && !group.is_creator && (
+            <button className={styles.subtleDangerButton} onClick={leaveGroup}>
+              Leave Group
+            </button>
           )}
         </div>
       </header>
 
+      {isMember && (
+        <nav className={styles.groupTabs} aria-label="Group sections">
+          <button
+            className={activeTab === "posts" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("posts")}
+          >
+            Posts
+          </button>
+          <button
+            className={activeTab === "members" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("members")}
+          >
+            Members
+          </button>
+          <button
+            className={activeTab === "events" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("events")}
+          >
+            Events
+          </button>
+          <button
+            className={activeTab === "settings" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("settings")}
+          >
+            Settings
+          </button>
+        </nav>
+      )}
+
       {!isMember ? (
-        <section className={styles.detailPanel}>
-          <h2>Members only</h2>
+        <section className={`${styles.detailPanel} ${styles.accessPanel}`}>
+          <h2>You are not a member of this group.</h2>
           <p className={styles.emptyState}>
-            Events and posts are visible after your membership is accepted.
+            Request to join before viewing group posts, members, events, or chat.
           </p>
+          <div className={styles.actionRow}>
+            {!group.member_status && (
+              <button onClick={requestJoin}>Request to Join</button>
+            )}
+            {group.member_status === "pending" && (
+              <>
+                <span className={styles.status}>Pending Request</span>
+                <button
+                  className={styles.subtleDangerButton}
+                  onClick={cancelJoinRequest}
+                >
+                  Cancel Request
+                </button>
+              </>
+            )}
+            {isInvited && (
+              <>
+                <button onClick={() => respondInvite(true)}>Accept invite</button>
+                <button
+                  className={styles.sidebarButtonSecondary}
+                  onClick={() => respondInvite(false)}
+                >
+                  Decline invite
+                </button>
+              </>
+            )}
+            <Link className={styles.backLink} href="/groups">
+              Back to Groups
+            </Link>
+          </div>
         </section>
       ) : (
         <div className={styles.detailLayout}>
           <main className={styles.sectionStack}>
+            {activeTab === "events" && (
             <section className={styles.detailPanel}>
-              <h2>Events</h2>
+              <div className={styles.panelHeader}>
+                <div>
+                  <h2>Events</h2>
+                  <p>
+                    {upcomingEvents.length} upcoming · {pastEvents.length} past
+                  </p>
+                </div>
+                <button onClick={() => setEventOpen(true)}>Create Event</button>
+              </div>
               <div className={styles.eventList}>
                 {events.length === 0 && (
                   <p className={styles.emptyState}>No events yet.</p>
@@ -355,10 +657,16 @@ export default function GroupDetailPage() {
                       · {item.going_count} going · {item.not_going_count} not going
                     </p>
                     <div className={styles.rsvpRow}>
-                      <button onClick={() => rsvp(item.id, "going")}>
+                      <button
+                        className={item.my_response === "going" ? styles.selectedAction : ""}
+                        onClick={() => rsvp(item.id, "going")}
+                      >
                         Going{item.my_response === "going" ? " selected" : ""}
                       </button>
-                      <button onClick={() => rsvp(item.id, "not_going")}>
+                      <button
+                        className={item.my_response === "not_going" ? styles.selectedAction : ""}
+                        onClick={() => rsvp(item.id, "not_going")}
+                      >
                         Not going
                         {item.my_response === "not_going" ? " selected" : ""}
                       </button>
@@ -367,22 +675,153 @@ export default function GroupDetailPage() {
                 ))}
               </div>
             </section>
+            )}
 
-            <section className={styles.detailPanel}>
-              <h2>Chat</h2>
-              <GroupChat groupId={groupId} />
-            </section>
-
+            {activeTab === "posts" && (
             <section className={`${styles.detailPanel} ${styles.postsPanel}`}>
               <h2>Posts</h2>
+              <button className={styles.composerButton} onClick={goToGroupPost}>
+                Create Post
+              </button>
               <div className={styles.postList}>
                 {posts.length === 0 && (
                   <p className={styles.emptyState}>No group posts yet.</p>
                 )}
                 {posts.map((post) => (
                   <article className={styles.postItem} key={post.id}>
-                    <h3>{post.title}</h3>
-                    <p>{post.content}</p>
+                    <div className={styles.postAuthor}>
+                      {post.avatar_path ? (
+                        <img
+                          src={`http://localhost:8080/${post.avatar_path}`}
+                          className={styles.avatarImg}
+                          alt={`${post.first_name} ${post.last_name}`}
+                        />
+                      ) : (
+                        <div className={styles.avatarFallback}>
+                          {postInitials(post)}
+                        </div>
+                      )}
+                      <div>
+                        <div className={styles.authorName}>
+                          {post.first_name} {post.last_name}
+                        </div>
+                        <div className={styles.postTimestamp}>
+                          {formatPostDate(post.created_at)}
+                        </div>
+                      </div>
+                      <span className={styles.groupPostBadge}>
+                        {group.title || "Group Post"}
+                      </span>
+                    </div>
+                    <h3 className={styles.postTitle}>{post.title}</h3>
+                    <p className={styles.postContent}>{post.content}</p>
+                    {post.image_path && (
+                      <img
+                        src={`http://localhost:8080/${post.image_path}`}
+                        className={styles.postImage}
+                        alt="post media"
+                      />
+                    )}
+                    <div className={styles.postFooter}>
+                      <button
+                        className={`${styles.btnComment} ${
+                          openComments === post.id ? styles.active : ""
+                        }`}
+                        onClick={() => toggleComments(post.id)}
+                      >
+                        Comments
+                      </button>
+                      {canDeletePost(post) && (
+                        <button
+                          className={styles.btnDelete}
+                          onClick={() => deletePost(post.id)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+
+                    {openComments === post.id && (
+                      <div className={styles.commentsSection}>
+                        {(comments[post.id] || []).map((comment) => (
+                          <div className={styles.comment} key={comment.id}>
+                            <div className={styles.commentAuthor}>
+                              {comment.avatar_path ? (
+                                <img
+                                  src={`http://localhost:8080/${comment.avatar_path}`}
+                                  className={styles.commentAvatarImg}
+                                  alt={`${comment.first_name} ${comment.last_name}`}
+                                />
+                              ) : (
+                                <div className={styles.commentAvatarFallback}>
+                                  {comment.first_name?.[0]}
+                                  {comment.last_name?.[0]}
+                                </div>
+                              )}
+                              <span className={styles.commentName}>
+                                {comment.first_name} {comment.last_name}
+                              </span>
+                            </div>
+                            {comment.content && (
+                              <p className={styles.commentBody}>{comment.content}</p>
+                            )}
+                            {comment.image_path && (
+                              <img
+                                src={`http://localhost:8080/${comment.image_path}`}
+                                className={styles.commentImage}
+                                alt="comment media"
+                              />
+                            )}
+                            <small className={styles.commentTimestamp}>
+                              {new Date(comment.created_at).toLocaleString()}
+                            </small>
+                          </div>
+                        ))}
+
+                        <div className={styles.commentInputRow}>
+                          <input
+                            className={styles.commentInputField}
+                            value={newComment[post.id] || ""}
+                            onChange={(event) =>
+                              setNewComment((prev) => ({
+                                ...prev,
+                                [post.id]: event.target.value,
+                              }))
+                            }
+                            placeholder="Write a comment..."
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" && !event.shiftKey) {
+                                event.preventDefault();
+                                submitComment(post.id);
+                              }
+                            }}
+                          />
+                          <div className={styles.commentInputActions}>
+                            <div className={styles.fileInputWrapper}>
+                              <input
+                                type="file"
+                                accept="image/*,image/gif"
+                                ref={(element) => {
+                                  commentFileRefs.current[post.id] = element;
+                                }}
+                                onChange={(event) =>
+                                  setSelectedCommentFile((prev) => ({
+                                    ...prev,
+                                    [post.id]: event.target.files?.[0] || null,
+                                  }))
+                                }
+                              />
+                            </div>
+                            <button
+                              className={styles.btnSend}
+                              onClick={() => submitComment(post.id)}
+                            >
+                              Send
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <p className={styles.postMeta}>
                       {post.first_name} {post.last_name} ·{" "}
                       {new Date(post.created_at).toLocaleString()}
@@ -391,141 +830,322 @@ export default function GroupDetailPage() {
                 ))}
               </div>
             </section>
-          </main>
+            )}
 
-          <aside className={styles.sidePanel}>
-            <section className={styles.sidebarCard}>
-              <div className={styles.sidebarHeadingRow}>
-                <h2>Group Members</h2>
-                <span>{acceptedMembers.length}</span>
-              </div>
+            {activeTab === "members" && (
+              <section className={styles.detailPanel}>
+                <div className={styles.panelHeader}>
+                  <div>
+                    <h2>Members</h2>
+                    <p>{acceptedMembers.length} people in this group</p>
+                  </div>
+                  <button onClick={() => setInviteOpen(true)}>Invite Members</button>
+                </div>
 
-              {extraMembers.length === 0 ? (
-                <GroupMembersEmptyState onInvite={() => setInviteOpen(true)} />
-              ) : (
-                <div className={styles.memberList}>
-                  {acceptedMembers.map((member) => (
-                    <div className={styles.memberRow} key={member.membership_id}>
+                {creatorMember && (
+                  <div className={styles.memberSection}>
+                    <h3>Creator</h3>
+                    <div className={styles.memberRow}>
                       <div className={styles.memberAvatar}>
-                        {member.user.avatar_path ? (
+                        {creatorMember.user.avatar_path ? (
                           <img
-                            src={`http://localhost:8080/${member.user.avatar_path}`}
-                            alt={`${member.user.first_name} ${member.user.last_name}`}
+                            src={`http://localhost:8080/${creatorMember.user.avatar_path}`}
+                            alt={`${creatorMember.user.first_name} ${creatorMember.user.last_name}`}
                           />
                         ) : (
-                          <span>{userInitials(member.user)}</span>
+                          <span>{userInitials(creatorMember.user)}</span>
                         )}
                       </div>
                       <div className={styles.memberInfo}>
                         <strong>
-                          {member.user.first_name} {member.user.last_name}
+                          {creatorMember.user.first_name} {creatorMember.user.last_name}
                         </strong>
-                        {member.user.nickname && <small>@{member.user.nickname}</small>}
+                        {creatorMember.user.nickname && (
+                          <small>@{creatorMember.user.nickname}</small>
+                        )}
                       </div>
-                      <span className={styles.roleBadge}>{member.role}</span>
+                      <span className={styles.roleBadge}>creator</span>
                     </div>
-                  ))}
-                  <button
-                    type="button"
-                    className={styles.inviteMembersButton}
-                    onClick={() => setInviteOpen(true)}
-                  >
-                    Invite Members
-                  </button>
-                </div>
-              )}
-            </section>
+                  </div>
+                )}
 
-            <section className={styles.sidebarCard}>
-              <div className={styles.sidebarHeadingRow}>
-                <h2>Pending Invites</h2>
-                <span>{pendingInvites.length}</span>
-              </div>
-              {pendingInvites.length === 0 ? (
-                <p className={styles.emptyState}>No pending invites.</p>
-              ) : (
-                <div className={styles.memberList}>
-                  {pendingInvites.map((member) => (
-                    <div className={styles.memberRow} key={member.membership_id}>
-                      <div className={styles.memberAvatar}>
-                        <span>{userInitials(member.user)}</span>
-                      </div>
-                      <div className={styles.memberInfo}>
-                        <strong>
-                          {member.user.first_name} {member.user.last_name}
-                        </strong>
-                        <small>Invited</small>
-                      </div>
+                <div className={styles.memberSection}>
+                  <h3>Members</h3>
+                  {extraMembers.length === 0 ? (
+                    <GroupMembersEmptyState onInvite={() => setInviteOpen(true)} />
+                  ) : (
+                    <div className={styles.memberGrid}>
+                      {extraMembers.map((member) => (
+                        <div className={styles.memberRow} key={member.membership_id}>
+                          <div className={styles.memberAvatar}>
+                            {member.user.avatar_path ? (
+                              <img
+                                src={`http://localhost:8080/${member.user.avatar_path}`}
+                                alt={`${member.user.first_name} ${member.user.last_name}`}
+                              />
+                            ) : (
+                              <span>{userInitials(member.user)}</span>
+                            )}
+                          </div>
+                          <div className={styles.memberInfo}>
+                            <strong>
+                              {member.user.first_name} {member.user.last_name}
+                            </strong>
+                            {member.user.nickname && <small>@{member.user.nickname}</small>}
+                          </div>
+                          <span className={styles.roleBadge}>member</span>
+                          {group.is_creator && (
+                            <button
+                              className={styles.removeMemberButton}
+                              onClick={() => removeMember(member.membership_id)}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {group.is_creator && (
-              <section className={styles.sidebarCard}>
-                <h2>Join requests</h2>
-                <div className={styles.requestList}>
-                  {joinRequests.length === 0 && (
-                    <p className={styles.emptyState}>No pending requests.</p>
                   )}
-                  {joinRequests.map((request) => (
-                    <div className={styles.requestItem} key={request.membership_id}>
-                      <p>
-                        {request.user.first_name} {request.user.last_name}
-                      </p>
-                      <div className={styles.requestActions}>
-                        <button
-                          onClick={() =>
-                            respondJoinRequest(request.membership_id, true)
-                          }
-                        >
-                          Accept
-                        </button>
-                        <button
-                          onClick={() =>
-                            respondJoinRequest(request.membership_id, false)
-                          }
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))}
                 </div>
+
+                <div className={styles.memberSection}>
+                  <h3>Pending Invites</h3>
+                  {pendingInvites.length === 0 ? (
+                    <p className={styles.emptyState}>No pending invites.</p>
+                  ) : (
+                    <div className={styles.memberList}>
+                      {pendingInvites.map((member) => (
+                        <div className={styles.memberRow} key={member.membership_id}>
+                          <div className={styles.memberAvatar}>
+                            {member.user.avatar_path ? (
+                              <img
+                                src={`http://localhost:8080/${member.user.avatar_path}`}
+                                alt={`${member.user.first_name} ${member.user.last_name}`}
+                              />
+                            ) : (
+                              <span>{userInitials(member.user)}</span>
+                            )}
+                          </div>
+                          <div className={styles.memberInfo}>
+                            <strong>
+                              {member.user.first_name} {member.user.last_name}
+                            </strong>
+                            <small>Invited</small>
+                          </div>
+                          {group.is_creator && (
+                            <button
+                              className={styles.subtleDangerButton}
+                              onClick={() => removeMember(member.membership_id)}
+                            >
+                              Cancel Invite
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {group.is_creator && (
+                  <div className={styles.memberSection}>
+                    <h3>Join Requests</h3>
+                    <div className={styles.requestList}>
+                      {joinRequests.length === 0 && (
+                        <p className={styles.emptyState}>No pending requests.</p>
+                      )}
+                      {joinRequests.map((request) => (
+                        <div className={styles.requestItem} key={request.membership_id}>
+                          <div className={styles.memberRow}>
+                            <div className={styles.memberAvatar}>
+                              {request.user.avatar_path ? (
+                                <img
+                                  src={`http://localhost:8080/${request.user.avatar_path}`}
+                                  alt={`${request.user.first_name} ${request.user.last_name}`}
+                                />
+                              ) : (
+                                <span>{userInitials(request.user)}</span>
+                              )}
+                            </div>
+                            <div className={styles.memberInfo}>
+                              <strong>
+                                {request.user.first_name} {request.user.last_name}
+                              </strong>
+                              <small>Requested access</small>
+                            </div>
+                          </div>
+                          <div className={styles.requestActions}>
+                            <button
+                              onClick={() =>
+                                respondJoinRequest(request.membership_id, true)
+                              }
+                            >
+                              Accept
+                            </button>
+                            <button
+                              onClick={() =>
+                                respondJoinRequest(request.membership_id, false)
+                              }
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 
-            <section className={styles.sidebarCard}>
-              <h2>Create event</h2>
-              <form className={styles.eventForm} onSubmit={createEvent}>
-                <input
-                  value={eventTitle}
-                  onChange={(e) => setEventTitle(e.target.value)}
-                  placeholder="Event title"
-                />
-                <input
-                  type="datetime-local"
-                  value={eventTime}
-                  onChange={(e) => setEventTime(e.target.value)}
-                />
-                <textarea
-                  value={eventDescription}
-                  onChange={(e) => setEventDescription(e.target.value)}
-                  placeholder="Description"
-                />
-                <button type="submit">Create event</button>
-              </form>
-            </section>
+            {activeTab === "settings" && (
+              <section className={styles.detailPanel}>
+                <div className={styles.panelHeader}>
+                  <div>
+                    <h2>Settings</h2>
+                    <p>Group information, membership status, and creator controls.</p>
+                  </div>
+                </div>
 
+                <div className={styles.aboutGrid}>
+                  <section className={styles.aboutCard}>
+                    <h3>Group Information</h3>
+                    <dl className={styles.infoList}>
+                      <div>
+                        <dt>Name</dt>
+                        <dd>{group.title || "Untitled group"}</dd>
+                      </div>
+                      <div>
+                        <dt>Description</dt>
+                        <dd>{group.description || "No description yet."}</dd>
+                      </div>
+                      <div>
+                        <dt>Creator</dt>
+                        <dd>
+                          {group.creator_first_name} {group.creator_last_name}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Created</dt>
+                        <dd>
+                          {group.created_at
+                            ? new Date(group.created_at).toLocaleDateString()
+                            : "Unknown"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Status</dt>
+                        <dd>{membershipLabel || "Member"}</dd>
+                      </div>
+                    </dl>
+                  </section>
+
+                  <section className={styles.aboutCard}>
+                    <h3>Activity</h3>
+                    <dl className={styles.infoList}>
+                      <div>
+                        <dt>Posts</dt>
+                        <dd>{posts.length}</dd>
+                      </div>
+                      <div>
+                        <dt>Members</dt>
+                        <dd>{acceptedMembers.length}</dd>
+                      </div>
+                      <div>
+                        <dt>Events</dt>
+                        <dd>{events.length}</dd>
+                      </div>
+                      {group.is_creator && (
+                        <>
+                          <div>
+                            <dt>Pending invites</dt>
+                            <dd>{pendingInvites.length}</dd>
+                          </div>
+                          <div>
+                            <dt>Join requests</dt>
+                            <dd>{joinRequests.length}</dd>
+                          </div>
+                        </>
+                      )}
+                    </dl>
+                  </section>
+
+                  <section className={styles.aboutCard}>
+                    <h3>Membership</h3>
+                    <dl className={styles.infoList}>
+                      <div>
+                        <dt>Your role</dt>
+                        <dd>{membershipLabel || "Member"}</dd>
+                      </div>
+                      <div>
+                        <dt>Pending invites</dt>
+                        <dd>{pendingInvites.length}</dd>
+                      </div>
+                      <div>
+                        <dt>Join requests</dt>
+                        <dd>{joinRequests.length}</dd>
+                      </div>
+                    </dl>
+                  </section>
+                </div>
+
+                {group.is_creator && (
+                  <div className={styles.settingsGrid}>
+                    <form className={styles.settingsForm} onSubmit={updateGroup}>
+                      <h3>Edit Group</h3>
+                      <input
+                        value={editTitle}
+                        onChange={(event) => setEditTitle(event.target.value)}
+                        placeholder="Group name"
+                      />
+                      <textarea
+                        value={editDescription}
+                        onChange={(event) => setEditDescription(event.target.value)}
+                        placeholder="Group description"
+                      />
+                      {error && <span className={styles.errorText}>{error}</span>}
+                      <button type="submit">Save Changes</button>
+                    </form>
+
+                    <section className={styles.dangerZone}>
+                      <h3>Delete Group</h3>
+                      <p>
+                        Deleting this group removes its posts, events, memberships,
+                        invites, requests, and group chat history.
+                      </p>
+                      {deleteConfirmOpen && (
+                        <p className={styles.warningText}>
+                          Click confirm to permanently delete this group.
+                        </p>
+                      )}
+                      <div className={styles.dangerActions}>
+                        <button
+                          type="button"
+                          className={styles.subtleDangerButton}
+                          onClick={deleteGroup}
+                        >
+                          {deleteConfirmOpen ? "Confirm Delete Group" : "Delete Group"}
+                        </button>
+                        {deleteConfirmOpen && (
+                          <button
+                            type="button"
+                            className={styles.sidebarButtonSecondary}
+                            onClick={() => setDeleteConfirmOpen(false)}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                )}
+              </section>
+            )}
+          </main>
+
+          <aside className={styles.sidePanel}>
             <section className={styles.sidebarCard}>
-              <h2>Post to group</h2>
-              <p className={styles.sidebarHelp}>
-                Use the regular post composer with this group selected.
-              </p>
-              <button className={styles.sidebarButton} onClick={goToGroupPost}>
-                Create post
-              </button>
+              <h2>Group Chat</h2>
+              <GroupChat groupId={groupId} />
             </section>
           </aside>
         </div>
@@ -587,6 +1207,41 @@ export default function GroupDetailPage() {
               <button type="submit" disabled={!inviteUserId}>
                 Send invite
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {eventOpen && (
+        <div className={styles.inviteModalOverlay}>
+          <div className={styles.inviteModal}>
+            <div className={styles.inviteModalHeader}>
+              <div>
+                <h2>Create Event</h2>
+                <p>Add an event for this group.</p>
+              </div>
+              <button type="button" onClick={() => setEventOpen(false)}>
+                Close
+              </button>
+            </div>
+
+            <form className={styles.inviteModalForm} onSubmit={createEvent}>
+              <input
+                value={eventTitle}
+                onChange={(e) => setEventTitle(e.target.value)}
+                placeholder="Event title"
+              />
+              <input
+                type="datetime-local"
+                value={eventTime}
+                onChange={(e) => setEventTime(e.target.value)}
+              />
+              <textarea
+                value={eventDescription}
+                onChange={(e) => setEventDescription(e.target.value)}
+                placeholder="Description"
+              />
+              <button type="submit">Create event</button>
             </form>
           </div>
         </div>

@@ -444,29 +444,46 @@
 
 .postCard {
   position: relative;
-  padding: 18px 20px;
+  min-height: 430px;
+  padding: 28px 32px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(168, 85, 247, 0.15);
   border-radius: 10px;
   transition: border-color 0.2s;
+  overflow: hidden;
 }
 
 .postCard:hover {
   border-color: rgba(168, 85, 247, 0.35);
 }
 
-.postCard h4 {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-white);
+.postCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 6px;
 }
 
+.postCard h4 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-white);
+  margin: 0;
+  line-height: 1.4;
+}
+
 .postCard p {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--text-muted);
-  line-height: 1.55;
-  margin-bottom: 10px;
+  line-height: 1.65;
+  margin-bottom: 14px;
+  min-height: 74px;
+  max-height: 98px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
 }
 
 .postCard small {
@@ -479,11 +496,28 @@
   width: 100%;
   border-radius: 8px;
   object-fit: contain;
-  max-height: 280px;
+  height: 220px;
+  max-height: 220px;
   margin-bottom: 10px;
   border: 1px solid rgba(168, 85, 247, 0.2);
   background: rgba(0, 0, 0, 0.2);
   display: block;
+}
+
+.deletePostButton {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 122, 122, 0.35);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: rgba(255, 122, 122, 0.08);
+  color: #ffb4b4;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.deletePostButton:hover {
+  background: rgba(255, 122, 122, 0.14);
 }
 
 /* ── Info grid ── */

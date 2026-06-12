@@ -48,6 +48,7 @@ func Routes(hub *ws.Hub) {
 
 	// POSTS (dynamic routes)
 	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) {
+		postPath := strings.TrimPrefix(r.URL.Path, "/api/posts/")
 
 		if strings.HasSuffix(r.URL.Path, "/comments") {
 
@@ -61,6 +62,11 @@ func Routes(hub *ws.Hub) {
 				handlers.CreateCommentHandler(w, r)
 				return
 			}
+		}
+
+		if r.Method == http.MethodDelete && postPath != "" && !strings.Contains(postPath, "/") {
+			handlers.DeletePostHandler(w, r, postPath)
+			return
 		}
 
 		http.NotFound(w, r)

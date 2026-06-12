@@ -1,4 +1,3 @@
-// repositories/post_repo.go  (replace existing file)
 package repositories
 
 import (
@@ -211,6 +210,30 @@ func GetPostByID(postID string) (models.Post, error) {
 	}
 
 	return posts[0], nil
+}
+
+func DeletePostByID(postID string) error {
+	db := sqlite.GetDB()
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM comments WHERE post_id = ?`, postID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM post_privacy_targets WHERE post_id = ?`, postID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM posts WHERE id = ?`, postID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
 }
 
 func GetPostsByGroup(groupID string) ([]models.Post, error) {

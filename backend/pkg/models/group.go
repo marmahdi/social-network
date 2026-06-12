@@ -20,11 +20,12 @@ type GroupMember struct {
 
 type GroupWithMeta struct {
 	Group
-	CreatorFirstName string  `json:"creator_first_name"`
-	CreatorLastName  string  `json:"creator_last_name"`
-	MemberStatus     *string `json:"member_status,omitempty"`
-	MemberCount      int     `json:"member_count"`
-	IsCreator        bool    `json:"is_creator"`
+	CreatorFirstName   string  `json:"creator_first_name"`
+	CreatorLastName    string  `json:"creator_last_name"`
+	MemberStatus       *string `json:"member_status,omitempty"`
+	RelationshipStatus string  `json:"relationship_status"`
+	MemberCount        int     `json:"member_count"`
+	IsCreator          bool    `json:"is_creator"`
 }
 
 type GroupEvent struct {

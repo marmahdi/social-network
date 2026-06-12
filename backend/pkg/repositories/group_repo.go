@@ -1,4 +1,4 @@
-package repositories
+package repositories //data layer for groups
 
 import (
 	"database/sql"
@@ -75,6 +75,71 @@ func GetGroupByID(groupID string) (models.Group, error) {
 	}
 
 	return group, nil
+}
+
+func UpdateGroup(groupID, title, description string) error {
+	db := sqlite.GetDB()
+
+	_, err := db.Exec(`
+		UPDATE groups
+		SET title = ?, description = ?
+		WHERE id = ?
+	`, title, description, groupID)
+
+	return err
+}
+
+func DeleteGroup(groupID string) error {
+	db := sqlite.GetDB()
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`
+		DELETE FROM comments
+		WHERE post_id IN (SELECT id FROM posts WHERE group_id = ?)
+	`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`
+		DELETE FROM post_privacy_targets
+		WHERE post_id IN (SELECT id FROM posts WHERE group_id = ?)
+	`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM posts WHERE group_id = ?`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`
+		DELETE FROM event_responses
+		WHERE event_id IN (SELECT id FROM group_events WHERE group_id = ?)
+	`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM group_events WHERE group_id = ?`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM messages WHERE group_id = ?`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM group_members WHERE group_id = ?`, groupID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM groups WHERE id = ?`, groupID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
 }
 
 func ListGroupsForUser(userID int64) ([]models.GroupWithMeta, error) {
@@ -161,6 +226,19 @@ func scanGroupWithMeta(row interface{ Scan(...interface{}) error }, viewerID int
 		group.MemberStatus = &memberStatus.String
 	}
 	group.IsCreator = group.CreatorID == viewerID
+	group.RelationshipStatus = "none"
+	if group.IsCreator {
+		group.RelationshipStatus = "creator"
+	} else if memberStatus.Valid {
+		switch memberStatus.String {
+		case "accepted":
+			group.RelationshipStatus = "member"
+		case "pending":
+			group.RelationshipStatus = "pending_request"
+		case "invited":
+			group.RelationshipStatus = "invited"
+		}
+	}
 	return group, nil
 }
 
@@ -242,6 +320,17 @@ func UpdateGroupMemberStatusByID(membershipID, status string) error {
 		SET status = ?
 		WHERE id = ?
 	`, status, membershipID)
+
+	return err
+}
+
+func DeleteGroupMemberByID(membershipID string) error {
+	db := sqlite.GetDB()
+
+	_, err := db.Exec(`
+		DELETE FROM group_members
+		WHERE id = ?
+	`, membershipID)
 
 	return err
 }

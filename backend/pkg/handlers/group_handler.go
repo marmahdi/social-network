@@ -39,6 +39,14 @@ func GroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 			GetGroupHandler(w, r, groupID)
 			return
 		}
+		if r.Method == http.MethodPut {
+			UpdateGroupHandler(w, r, groupID)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			DeleteGroupHandler(w, r, groupID)
+			return
+		}
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -49,6 +57,15 @@ func GroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 			ListGroupMembersHandler(w, r, groupID)
 			return
 		}
+		if r.Method == http.MethodDelete && len(parts) == 3 {
+			RemoveGroupMemberHandler(w, r, groupID, parts[2])
+			return
+		}
+	case "membership":
+		if r.Method == http.MethodDelete {
+			LeaveGroupHandler(w, r, groupID)
+			return
+		}
 	case "posts":
 		if r.Method == http.MethodGet {
 			GetGroupPostsHandler(w, r, groupID)
@@ -57,6 +74,10 @@ func GroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 	case "join":
 		if r.Method == http.MethodPost {
 			RequestJoinGroupHandler(w, r, groupID)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			CancelJoinRequestHandler(w, r, groupID)
 			return
 		}
 	case "join-requests":
@@ -193,6 +214,71 @@ func GetGroupHandler(w http.ResponseWriter, r *http.Request, groupID string) {
 	writeJSON(w, group, http.StatusOK)
 }
 
+func UpdateGroupHandler(w http.ResponseWriter, r *http.Request, groupID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !isGroupCreator(groupID, user.ID) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	var req struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	title := strings.TrimSpace(req.Title)
+	description := strings.TrimSpace(req.Description)
+	if title == "" {
+		http.Error(w, "Title required", http.StatusBadRequest)
+		return
+	}
+
+	if err := repositories.UpdateGroup(groupID, title, description); err != nil {
+		http.Error(w, "Failed to update group", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Group updated"}, http.StatusOK)
+}
+
+func DeleteGroupHandler(w http.ResponseWriter, r *http.Request, groupID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	group, err := repositories.GetGroupByID(groupID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "Group not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Failed to load group", http.StatusInternalServerError)
+		return
+	}
+
+	if group.CreatorID != user.ID {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	if err := repositories.DeleteGroup(groupID); err != nil {
+		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Group deleted"}, http.StatusOK)
+}
+
 func RequestJoinGroupHandler(w http.ResponseWriter, r *http.Request, groupID string) {
 	user, err := GetUserFromRequest(r)
 	if err != nil {
@@ -224,6 +310,27 @@ func RequestJoinGroupHandler(w http.ResponseWriter, r *http.Request, groupID str
 
 	notifyUser(group.CreatorID, user.ID, "group_join_request", member.ID, "group_member")
 	writeJSON(w, map[string]string{"message": "Join request sent"}, http.StatusOK)
+}
+
+func CancelJoinRequestHandler(w http.ResponseWriter, r *http.Request, groupID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	member, err := repositories.GetGroupMember(groupID, user.ID)
+	if err != nil || member.Status == nil || *member.Status != "pending" {
+		http.Error(w, "Pending request not found", http.StatusNotFound)
+		return
+	}
+
+	if err := repositories.DeleteGroupMemberByID(member.ID); err != nil {
+		http.Error(w, "Failed to cancel join request", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Join request cancelled"}, http.StatusOK)
 }
 
 func ListGroupJoinRequestsHandler(w http.ResponseWriter, r *http.Request, groupID string) {
@@ -263,6 +370,72 @@ func ListGroupMembersHandler(w http.ResponseWriter, r *http.Request, groupID str
 	}
 
 	writeJSON(w, members, http.StatusOK)
+}
+
+func RemoveGroupMemberHandler(w http.ResponseWriter, r *http.Request, groupID string, membershipID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !isGroupCreator(groupID, user.ID) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	member, err := repositories.GetGroupMemberByID(membershipID)
+	if err != nil || member.GroupID != groupID {
+		http.Error(w, "Member not found", http.StatusNotFound)
+		return
+	}
+
+	group, err := repositories.GetGroupByID(groupID)
+	if err != nil {
+		http.Error(w, "Group not found", http.StatusNotFound)
+		return
+	}
+	if member.UserID == group.CreatorID {
+		http.Error(w, "Cannot remove group creator", http.StatusBadRequest)
+		return
+	}
+
+	if err := repositories.DeleteGroupMemberByID(membershipID); err != nil {
+		http.Error(w, "Failed to remove member", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Member removed"}, http.StatusOK)
+}
+
+func LeaveGroupHandler(w http.ResponseWriter, r *http.Request, groupID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	group, err := repositories.GetGroupByID(groupID)
+	if err != nil {
+		http.Error(w, "Group not found", http.StatusNotFound)
+		return
+	}
+	if group.CreatorID == user.ID {
+		http.Error(w, "Creator cannot leave group", http.StatusBadRequest)
+		return
+	}
+
+	member, err := repositories.GetGroupMember(groupID, user.ID)
+	if err != nil || member.Status == nil || *member.Status != "accepted" {
+		http.Error(w, "Membership not found", http.StatusNotFound)
+		return
+	}
+
+	if err := repositories.DeleteGroupMemberByID(member.ID); err != nil {
+		http.Error(w, "Failed to leave group", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Left group"}, http.StatusOK)
 }
 
 func RespondGroupJoinRequestHandler(w http.ResponseWriter, r *http.Request, groupID string) {

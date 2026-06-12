@@ -1,4 +1,3 @@
-// models/post.go  (replace existing file)
 package models
 
 import "time"
@@ -21,13 +20,15 @@ type PostPrivacyTarget struct {
 }
 
 type FeedItem struct {
-	ID        string  `json:"id"`
-	GroupID   *string `json:"group_id,omitempty"`
-	Title     string  `json:"title"`
-	Content   string  `json:"content"`
-	ImagePath *string `json:"image_path"`
-	Privacy   string  `json:"privacy"`
-	CreatedAt string  `json:"created_at"`
+	ID             string  `json:"id"`
+	GroupID        *string `json:"group_id,omitempty"`
+	GroupTitle     *string `json:"group_title,omitempty"`
+	GroupCreatorID *int64  `json:"group_creator_id,omitempty"`
+	Title          string  `json:"title"`
+	Content        string  `json:"content"`
+	ImagePath      *string `json:"image_path"`
+	Privacy        string  `json:"privacy"`
+	CreatedAt      string  `json:"created_at"`
 
 	UserID     int64   `json:"user_id"`
 	FirstName  string  `json:"first_name"`

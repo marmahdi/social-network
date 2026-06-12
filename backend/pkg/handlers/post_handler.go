@@ -1,20 +1,25 @@
-// handlers/post_handler.go  (replace existing file)
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"social-network/pkg/models"
 	"social-network/pkg/repositories"
 )
+
+const maxPostTitleLength = 50
+const maxPostBodyLength = 500
 
 func CreatePostHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -40,6 +45,14 @@ func CreatePostHandler(w http.ResponseWriter, r *http.Request) {
 
 	if title == "" {
 		http.Error(w, "Title required", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(title) > maxPostTitleLength {
+		http.Error(w, "Title must be 50 characters or fewer", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(body) > maxPostBodyLength {
+		http.Error(w, "Post must be 500 characters or fewer", http.StatusBadRequest)
 		return
 	}
 
@@ -228,6 +241,54 @@ func GetUserPostsHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
+func DeletePostHandler(w http.ResponseWriter, r *http.Request, postID string) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	postID = strings.TrimSpace(postID)
+	if postID == "" {
+		http.Error(w, "Post ID required", http.StatusBadRequest)
+		return
+	}
+
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	post, err := repositories.GetPostByID(postID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Post not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Failed to load post", http.StatusInternalServerError)
+		return
+	}
+
+	canDelete := post.UserID == user.ID
+	if !canDelete && post.GroupID != nil && *post.GroupID != "" {
+		group, err := repositories.GetGroupByID(*post.GroupID)
+		canDelete = err == nil && group.CreatorID == user.ID
+	}
+
+	if !canDelete {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	if err := repositories.DeletePostByID(post.ID); err != nil {
+		http.Error(w, "Failed to delete post", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "Post deleted"})
+}
+
 func buildFeedItems(posts []models.Post) []models.FeedItem {
 	userCache := map[int64]models.User{}
 	var response []models.FeedItem
@@ -243,14 +304,26 @@ func buildFeedItems(posts []models.Post) []models.FeedItem {
 			userCache[post.UserID] = author
 		}
 
+		var groupTitle *string
+		var groupCreatorID *int64
+		if post.GroupID != nil && *post.GroupID != "" {
+			group, err := repositories.GetGroupByID(*post.GroupID)
+			if err == nil {
+				groupTitle = group.Title
+				groupCreatorID = &group.CreatorID
+			}
+		}
+
 		response = append(response, models.FeedItem{
-			ID:        post.ID,
-			GroupID:   post.GroupID,
-			Title:     post.Title,
-			Content:   post.Content,
-			ImagePath: post.ImagePath,
-			Privacy:   post.Privacy,
-			CreatedAt: post.CreatedAt.Format("2006-01-02 15:04:05"),
+			ID:             post.ID,
+			GroupID:        post.GroupID,
+			GroupTitle:     groupTitle,
+			GroupCreatorID: groupCreatorID,
+			Title:          post.Title,
+			Content:        post.Content,
+			ImagePath:      post.ImagePath,
+			Privacy:        post.Privacy,
+			CreatedAt:      post.CreatedAt.Format("2006-01-02 15:04:05"),
 
 			UserID:     author.ID,
 			FirstName:  author.FirstName,

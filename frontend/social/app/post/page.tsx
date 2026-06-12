@@ -19,6 +19,9 @@ type GroupOption = {
   member_status?: string | null;
 };
 
+const MAX_TITLE_LENGTH = 50;
+const MAX_BODY_LENGTH = 500;
+
 export default function CreatePostPage() {
   const router = useRouter();
 
@@ -167,7 +170,13 @@ export default function CreatePostPage() {
     setError("");
 
     if (!title.trim()) return setError("Title required");
+    if (title.trim().length > MAX_TITLE_LENGTH) {
+      return setError(`Title must be ${MAX_TITLE_LENGTH} characters or fewer`);
+    }
     if (!body.trim() && !file) return setError("Post cannot be empty");
+    if (body.length > MAX_BODY_LENGTH) {
+      return setError(`Post must be ${MAX_BODY_LENGTH} characters or fewer`);
+    }
     if (audience === "group" && !selectedGroupId) {
       return setError("Select a group");
     }
@@ -197,7 +206,13 @@ export default function CreatePostPage() {
         body: formData,
       });
 
-      const data = await res.json();
+      const responseText = await res.text();
+      let data: { message?: string } = {};
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        data = { message: responseText };
+      }
 
       if (!res.ok) {
         setError(data.message || "Failed to create post");
@@ -258,7 +273,8 @@ export default function CreatePostPage() {
                 className={styles.titleInput}
                 placeholder="Give your post a title..."
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                maxLength={MAX_TITLE_LENGTH}
+                onChange={(e) => setTitle(e.target.value.slice(0, MAX_TITLE_LENGTH))}
               />
 
               <div className={styles.textareaWrapper}>
@@ -266,13 +282,15 @@ export default function CreatePostPage() {
                   className={styles.postInput}
                   placeholder="What's on your mind?"
                   value={body}
+                  maxLength={MAX_BODY_LENGTH}
                   onChange={(e) => {
-                    setBody(e.target.value);
-                    setCharCount(e.target.value.length);
+                    const nextBody = e.target.value.slice(0, MAX_BODY_LENGTH);
+                    setBody(nextBody);
+                    setCharCount(nextBody.length);
                   }}
                 />
 
-                <div className={styles.charCountInside}>{charCount}/3000</div>
+                <div className={styles.charCountInside}>{charCount}/{MAX_BODY_LENGTH}</div>
               </div>
 
               <div className={styles.uploadRow}>

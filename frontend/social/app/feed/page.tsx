@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { timeLabel } from "../profile/page";
+import { formatPostDate, timeLabel } from "../profile/page";
 import styles from "./feed.module.css";
 
 type Post = {
   id: string;
   user_id: number;
+  group_id?: string | null;
+  group_title?: string | null;
+  group_creator_id?: number | null;
   title: string;
   content: string;
   image_path?: string | null;
@@ -29,11 +32,16 @@ type Comment = {
   avatar_path?: string | null;
 };
 
+type CurrentUser = {
+  id: number;
+};
+
 export default function FeedPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   const [openComments, setOpenComments] = useState<string | null>(null);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
@@ -53,10 +61,23 @@ export default function FeedPage() {
         return;
       }
 
-      const res = await fetch("http://localhost:8080/api/posts", {
-        credentials: "include",
-      });
-      if (!res.ok) return;
+      const [currentRes, res] = await Promise.all([
+        fetch("http://localhost:8080/api/current", {
+          credentials: "include",
+        }),
+        fetch("http://localhost:8080/api/posts", {
+          credentials: "include",
+        }),
+      ]);
+
+      if (currentRes.ok) {
+        setCurrentUser(await currentRes.json());
+      }
+
+      if (!res.ok) {
+        setLoading(false);
+        return;
+      }
 
       const data = await res.json();
       setPosts(Array.isArray(data) ? data : []);
@@ -65,6 +86,30 @@ export default function FeedPage() {
 
     init();
   }, []);
+
+  const deletePost = async (postId: string) => {
+    const res = await fetch(`http://localhost:8080/api/posts/${postId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (!res.ok) return;
+
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+    setComments((prev) => {
+      const next = { ...prev };
+      delete next[postId];
+      return next;
+    });
+    if (openComments === postId) setOpenComments(null);
+  };
+
+  const canDeletePost = (post: Post) =>
+    Boolean(
+      currentUser &&
+        (post.user_id === currentUser.id ||
+          (post.group_id && post.group_creator_id === currentUser.id)),
+    );
 
   const toggleComments = async (postId: string) => {
     if (openComments === postId) {
@@ -145,9 +190,14 @@ export default function FeedPage() {
                   {post.first_name} {post.last_name}
                 </div>
                 <div className={styles.postTimestamp}>
-                  {timeLabel(new Date(post.created_at).toLocaleString())}
+                  {formatPostDate(post.created_at)}
                 </div>
               </div>
+              {post.group_id && (
+                <span className={styles.groupBadge}>
+                  {post.group_title || "Group Post"}
+                </span>
+              )}
             </div>
 
             {/* Post content */}
@@ -170,6 +220,14 @@ export default function FeedPage() {
               >
                 Comments
               </button>
+              {canDeletePost(post) && (
+                <button
+                  className={styles.btnDelete}
+                  onClick={() => deletePost(post.id)}
+                >
+                  Delete
+                </button>
+              )}
             </div>
 
             {/* ── Comments ── */}

@@ -23,6 +23,9 @@ export default function ClientLayout({
     { name: "Profile", path: "/profile" },
   ];
 
+  const isActivePath = (path: string) =>
+    pathname === path || (path !== "/" && pathname.startsWith(`${path}/`));
+
   return (
     <div>
       {!hideHeader && (
@@ -33,13 +36,17 @@ export default function ClientLayout({
           {/* RIGHT */}
           <div className={styles.rightSide}>
             <nav className={styles.nav}>
-              {navItems
-                .filter((item) => item.path !== pathname)
-                .map((item) => (
-                  <Link key={item.path} href={item.path}>
-                    <button className={styles.navButton}>{item.name}</button>
-                  </Link>
-                ))}
+              {navItems.map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  className={`${styles.navLink} ${
+                    isActivePath(item.path) ? styles.navLinkActive : ""
+                  }`}
+                >
+                  {item.name}
+                </Link>
+              ))}
 
               <NotificationBell />
               <LogoutButton />
