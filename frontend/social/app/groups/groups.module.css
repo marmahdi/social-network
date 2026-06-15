@@ -97,6 +97,10 @@
 .groupsToolbar button,
 .panelHeader button,
 .composerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 0;
   border-radius: 8px;
   padding: 11px 16px;
@@ -130,6 +134,7 @@
 .createForm textarea:focus,
 .inviteModalForm input:focus,
 .inviteModalForm textarea:focus,
+.inviteModalForm input[type="datetime-local"]:focus,
 .settingsForm input:focus,
 .settingsForm textarea:focus {
   border-color: #a855f7;
@@ -480,9 +485,29 @@
   font-size: 14px;
 }
 
+.groupStatsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.groupStatsRow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #d8b4fe;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .groupTabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
   max-width: 100%;
@@ -494,6 +519,10 @@
 }
 
 .groupTabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -518,10 +547,7 @@
 }
 
 .detailLayout {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.34fr) minmax(0, 0.66fr);
-  gap: 22px;
-  align-items: start;
+  display: block;
 }
 
 .detailPanel,
@@ -550,6 +576,12 @@
 .panelHeader p {
   color: var(--text-muted);
   font-size: 14px;
+}
+
+.panelHeader h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .composerButton {
@@ -581,6 +613,10 @@
 }
 
 .sidebarButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   border: 0;
   border-radius: 8px;
@@ -617,6 +653,10 @@
 }
 
 .sidebarButtonSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
@@ -628,6 +668,10 @@
 }
 
 .subtleDangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 1px solid rgba(255, 122, 122, 0.35);
   border-radius: 8px;
   padding: 10px 14px;
@@ -668,25 +712,28 @@
   font-weight: 700;
 }
 
-.aboutGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.settingsStack {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 
-.aboutCard {
+.settingsCard {
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 16px;
   background: rgba(255, 255, 255, 0.03);
 }
 
-.aboutCard:last-child {
-  grid-column: auto;
+.settingsCard h3 {
+  font-size: 16px;
+  margin-bottom: 12px;
 }
 
-.aboutCard h3 {
-  font-size: 16px;
+.settingsHelp {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.55;
   margin-bottom: 12px;
 }
 
@@ -757,17 +804,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.settingsGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.75fr);
-  gap: 16px;
-  margin-top: 18px;
 }
 
 .settingsForm h3 {
@@ -800,9 +836,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px;
   border: 1px solid rgba(255, 122, 122, 0.22);
-  border-radius: 8px;
   background: rgba(255, 122, 122, 0.045);
 }
 
@@ -868,6 +902,89 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.membersSummaryCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.avatarPreviewStack {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+}
+
+.memberPreviewAvatar {
+  width: 42px;
+  height: 42px;
+  margin-left: -8px;
+  border: 2px solid #080814;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #2664ff);
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.memberPreviewAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.memberPreviewPlaceholder {
+  background: #27272a;
+}
+
+.membersSummaryCopy h3 {
+  color: white;
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+
+.membersSummaryCopy p {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.membersSummaryActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.membersSummaryActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 14px;
+  background: linear-gradient(to right, #4c1d95, #7c3aed, #3b82f6);
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pendingMemberGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .memberSection {
@@ -1052,6 +1169,39 @@
   outline: none;
 }
 
+.eventDateField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eventDateField span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d8b4fe;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.eventDateField input[type="datetime-local"] {
+  color-scheme: dark;
+  cursor: pointer;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.035)),
+    rgba(7, 7, 16, 0.82);
+}
+
+.eventDateField input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(1);
+  opacity: 0.75;
+}
+
+.eventDateField input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
 .inviteModalForm textarea {
   min-height: 96px;
   padding: 12px 14px;
@@ -1094,6 +1244,31 @@
 .postItem,
 .requestItem {
   padding: 16px;
+}
+
+.eventItem {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eventCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.eventCardHeader svg {
+  color: #a855f7;
+  flex: 0 0 auto;
+}
+
+.eventHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
 .postItem {
@@ -1220,6 +1395,10 @@
 }
 
 .btnDelete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-left: auto;
   border: 1px solid rgba(255, 122, 122, 0.35);
   border-radius: 6px;
@@ -1421,17 +1600,18 @@
     grid-template-columns: 1fr;
   }
 
-  .aboutGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .settingsGrid {
-    grid-template-columns: 1fr;
-  }
-
   .groupTabs {
-    grid-template-columns: repeat(4, minmax(112px, 1fr));
+    grid-template-columns: repeat(5, minmax(112px, 1fr));
     overflow-x: auto;
+  }
+
+  .membersSummaryCard,
+  .pendingMemberGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .membersSummaryActions {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import FollowRequestsInbox from "@/components/profile/FollowRequestsInbox";
 import styles from "./profile.module.css";
 
@@ -680,7 +681,8 @@ function ProfilePageInner() {
                               className={styles.deletePostButton}
                               onClick={() => deletePost(post.id)}
                             >
-                              Delete
+                              <Trash2 size={16} />
+                              <span>Delete</span>
                             </button>
                           )}
                         </div>

@@ -3,6 +3,16 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import {
+  CalendarDays,
+  CalendarPlus,
+  LogOut,
+  MessageCircle,
+  Settings,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import styles from "../groups.module.css";
 import GroupChat from "@/components/group-chat/GroupChat";
 
@@ -39,6 +49,7 @@ type JoinRequest = {
 
 type EventItem = {
   id: string;
+  creator_id: number;
   title?: string | null;
   description?: string | null;
   event_time?: string | null;
@@ -81,7 +92,8 @@ type GroupMember = {
   created_at: string;
 };
 
-type GroupTab = "posts" | "members" | "events" | "settings";
+type GroupTab = "posts" | "chat" | "events" | "members" | "settings";
+type MemberPanel = "members" | "pending" | null;
 
 function userInitials(user: User) {
   return `${user.first_name?.[0] || ""}${user.last_name?.[0] || ""}`.toUpperCase();
@@ -102,27 +114,6 @@ function formatPostDate(value: string) {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function GroupMembersEmptyState({ onInvite }: { onInvite: () => void }) {
-  return (
-    <div className={styles.memberEmptyCard}>
-      <div className={styles.memberEmptyInner}>
-        <div className={styles.avatarStack}>
-          <div className={styles.emptyAvatar} />
-          <div className={styles.emptyAvatarAlt} />
-          <div className={styles.emptyAvatarDark} />
-        </div>
-
-        <h3>No Members Yet</h3>
-        <p>Invite users to join this group and collaborate.</p>
-
-        <button type="button" onClick={onInvite}>
-          Invite Members
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export default function GroupDetailPage() {
@@ -152,6 +143,8 @@ export default function GroupDetailPage() {
   const [eventOpen, setEventOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<GroupTab>("posts");
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [eventDeleteId, setEventDeleteId] = useState<string | null>(null);
+  const [memberPanel, setMemberPanel] = useState<MemberPanel>(null);
   const [userSearch, setUserSearch] = useState("");
   const [error, setError] = useState("");
   const [nowMs, setNowMs] = useState(0);
@@ -357,6 +350,26 @@ export default function GroupDetailPage() {
     if (res.ok) await loadMemberData();
   };
 
+  const deleteEvent = async (eventId: string) => {
+    if (eventDeleteId !== eventId) {
+      setEventDeleteId(eventId);
+      return;
+    }
+
+    const res = await fetch(`http://localhost:8080/api/events/${eventId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (res.ok) {
+      setEventDeleteId(null);
+      await loadMemberData();
+      return;
+    }
+
+    setError("Failed to delete event");
+  };
+
   const updateGroup = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
@@ -497,9 +510,7 @@ export default function GroupDetailPage() {
     Boolean(group?.is_creator || (currentUser && post.user_id === currentUser.id));
 
   const acceptedMembers = members.filter((member) => member.status === "accepted");
-  const extraMembers = acceptedMembers.filter((member) => member.role !== "creator");
   const pendingInvites = members.filter((member) => member.status === "invited");
-  const creatorMember = acceptedMembers.find((member) => member.role === "creator");
   const upcomingEvents = events.filter((event) => {
     if (!event.event_time) return true;
     return new Date(event.event_time).getTime() >= nowMs;
@@ -513,6 +524,10 @@ export default function GroupDetailPage() {
     const alreadyInGroup = members.some((member) => member.user.id === user.id);
     const label = `${user.first_name} ${user.last_name} ${user.nickname || ""}`.toLowerCase();
     return !alreadyInGroup && (!query || label.includes(query));
+  });
+  const memberPreview = acceptedMembers.slice(0, 5);
+  const memberPlaceholders = Array.from({
+    length: Math.max(0, 5 - memberPreview.length),
   });
 
   if (loading) return <p className={styles.loadingText}>Loading...</p>;
@@ -543,19 +558,18 @@ export default function GroupDetailPage() {
         <div className={styles.groupCoverBody}>
           <span className={styles.groupEyebrow}>Community group</span>
           <h1>{group.title || "Untitled group"}</h1>
-          <p>
-            Created by {group.creator_first_name} {group.creator_last_name} ·{" "}
-            {group.member_count} members
-          </p>
           {group.description && <p>{group.description}</p>}
+          <div className={styles.groupStatsRow}>
+            <span><Users size={15} /> Members: {acceptedMembers.length || group.member_count}</span>
+            <span>Posts: {posts.length}</span>
+            <span><CalendarDays size={15} /> Events: {events.length}</span>
+          </div>
         </div>
 
         <div className={styles.actionRow}>
-          {membershipLabel && (
-            <span className={styles.status}>{membershipLabel}</span>
-          )}
           {isMember && !group.is_creator && (
             <button className={styles.subtleDangerButton} onClick={leaveGroup}>
+              <LogOut size={16} />
               Leave Group
             </button>
           )}
@@ -571,21 +585,31 @@ export default function GroupDetailPage() {
             Posts
           </button>
           <button
-            className={activeTab === "members" ? styles.activeTab : ""}
-            onClick={() => setActiveTab("members")}
+            className={activeTab === "chat" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("chat")}
           >
-            Members
+            <MessageCircle size={16} />
+            Chat
           </button>
           <button
             className={activeTab === "events" ? styles.activeTab : ""}
             onClick={() => setActiveTab("events")}
           >
+            <CalendarDays size={16} />
             Events
+          </button>
+          <button
+            className={activeTab === "members" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("members")}
+          >
+            <Users size={16} />
+            Members
           </button>
           <button
             className={activeTab === "settings" ? styles.activeTab : ""}
             onClick={() => setActiveTab("settings")}
           >
+            <Settings size={16} />
             Settings
           </button>
         </nav>
@@ -631,16 +655,30 @@ export default function GroupDetailPage() {
       ) : (
         <div className={styles.detailLayout}>
           <main className={styles.sectionStack}>
+            {activeTab === "chat" && (
+              <section className={`${styles.detailPanel} ${styles.chatPanel}`}>
+                <div className={styles.panelHeader}>
+                  <div>
+                    <p>Talk with accepted members of this group.</p>
+                  </div>
+                </div>
+                <GroupChat groupId={groupId} />
+              </section>
+            )}
+
             {activeTab === "events" && (
             <section className={styles.detailPanel}>
               <div className={styles.panelHeader}>
                 <div>
-                  <h2>Events</h2>
+                  <h2><CalendarDays size={18} /> Events</h2>
                   <p>
                     {upcomingEvents.length} upcoming · {pastEvents.length} past
                   </p>
                 </div>
-                <button onClick={() => setEventOpen(true)}>Create Event</button>
+                <button onClick={() => setEventOpen(true)}>
+                  <CalendarPlus size={16} />
+                  Create Event
+                </button>
               </div>
               <div className={styles.eventList}>
                 {events.length === 0 && (
@@ -648,13 +686,38 @@ export default function GroupDetailPage() {
                 )}
                 {events.map((item) => (
                   <article className={styles.eventItem} key={item.id}>
-                    <h3>{item.title || "Untitled event"}</h3>
+                    <div className={styles.eventCardHeader}>
+                      <div>
+                        <h3>{item.title || "Untitled event"}</h3>
+                        <p className={styles.eventMeta}>
+                          {item.event_time
+                            ? new Date(item.event_time).toLocaleString()
+                            : "Time not set"}
+                        </p>
+                      </div>
+                      <div className={styles.eventHeaderActions}>
+                        <CalendarDays size={22} />
+                        {(group.is_creator || currentUser?.id === item.creator_id) && (
+                          <button
+                            type="button"
+                            className={styles.btnDelete}
+                            onClick={() => deleteEvent(item.id)}
+                            title="Delete event"
+                          >
+                            <Trash2 size={16} />
+                            <span>{eventDeleteId === item.id ? "Confirm" : "Delete"}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {eventDeleteId === item.id && (
+                      <p className={styles.warningText}>
+                        This will remove the event and all RSVP responses.
+                      </p>
+                    )}
                     {item.description && <p>{item.description}</p>}
                     <p className={styles.eventMeta}>
-                      {item.event_time
-                        ? new Date(item.event_time).toLocaleString()
-                        : "Time not set"}{" "}
-                      · {item.going_count} going · {item.not_going_count} not going
+                      {item.going_count} going · {item.not_going_count} not going
                     </p>
                     <div className={styles.rsvpRow}>
                       <button
@@ -681,7 +744,7 @@ export default function GroupDetailPage() {
             <section className={`${styles.detailPanel} ${styles.postsPanel}`}>
               <h2>Posts</h2>
               <button className={styles.composerButton} onClick={goToGroupPost}>
-                Create Post
+                Post to Group
               </button>
               <div className={styles.postList}>
                 {posts.length === 0 && (
@@ -735,8 +798,10 @@ export default function GroupDetailPage() {
                         <button
                           className={styles.btnDelete}
                           onClick={() => deletePost(post.id)}
+                          title="Delete post"
                         >
-                          Delete
+                          <Trash2 size={16} />
+                          <span>Delete</span>
                         </button>
                       )}
                     </div>
@@ -836,46 +901,66 @@ export default function GroupDetailPage() {
               <section className={styles.detailPanel}>
                 <div className={styles.panelHeader}>
                   <div>
-                    <h2>Members</h2>
+                    <h2><Users size={18} /> Members</h2>
                     <p>{acceptedMembers.length} people in this group</p>
                   </div>
-                  <button onClick={() => setInviteOpen(true)}>Invite Members</button>
                 </div>
 
-                {creatorMember && (
-                  <div className={styles.memberSection}>
-                    <h3>Creator</h3>
-                    <div className={styles.memberRow}>
-                      <div className={styles.memberAvatar}>
-                        {creatorMember.user.avatar_path ? (
+                <section className={styles.membersSummaryCard}>
+                  <div className={styles.avatarPreviewStack}>
+                    {memberPreview.map((member) => (
+                      <span className={styles.memberPreviewAvatar} key={member.membership_id}>
+                        {member.user.avatar_path ? (
                           <img
-                            src={`http://localhost:8080/${creatorMember.user.avatar_path}`}
-                            alt={`${creatorMember.user.first_name} ${creatorMember.user.last_name}`}
+                            src={`http://localhost:8080/${member.user.avatar_path}`}
+                            alt={`${member.user.first_name} ${member.user.last_name}`}
                           />
                         ) : (
-                          <span>{userInitials(creatorMember.user)}</span>
+                          userInitials(member.user)
                         )}
-                      </div>
-                      <div className={styles.memberInfo}>
-                        <strong>
-                          {creatorMember.user.first_name} {creatorMember.user.last_name}
-                        </strong>
-                        {creatorMember.user.nickname && (
-                          <small>@{creatorMember.user.nickname}</small>
-                        )}
-                      </div>
-                      <span className={styles.roleBadge}>creator</span>
-                    </div>
+                      </span>
+                    ))}
+                    {memberPlaceholders.map((_, index) => (
+                      <span
+                        className={`${styles.memberPreviewAvatar} ${styles.memberPreviewPlaceholder}`}
+                        key={`placeholder-${index}`}
+                      />
+                    ))}
                   </div>
-                )}
+                  <div className={styles.membersSummaryCopy}>
+                    <h3>{acceptedMembers.length} members</h3>
+                    <p>
+                      Invite people, review member status, and manage pending group access.
+                    </p>
+                  </div>
+                  <div className={styles.membersSummaryActions}>
+                    <button onClick={() => setInviteOpen(true)}>
+                      <UserPlus size={16} />
+                      Invite Members
+                    </button>
+                    <button
+                      className={styles.sidebarButtonSecondary}
+                      onClick={() => setMemberPanel(memberPanel === "members" ? null : "members")}
+                    >
+                      <Users size={16} />
+                      View Members
+                    </button>
+                    {group.is_creator && (
+                      <button
+                        className={styles.sidebarButtonSecondary}
+                        onClick={() => setMemberPanel(memberPanel === "pending" ? null : "pending")}
+                      >
+                        View Pending
+                      </button>
+                    )}
+                  </div>
+                </section>
 
-                <div className={styles.memberSection}>
-                  <h3>Members</h3>
-                  {extraMembers.length === 0 ? (
-                    <GroupMembersEmptyState onInvite={() => setInviteOpen(true)} />
-                  ) : (
+                {memberPanel === "members" && (
+                  <div className={styles.memberSection}>
+                    <h3>All Members</h3>
                     <div className={styles.memberGrid}>
-                      {extraMembers.map((member) => (
+                      {acceptedMembers.map((member) => (
                         <div className={styles.memberRow} key={member.membership_id}>
                           <div className={styles.memberAvatar}>
                             {member.user.avatar_path ? (
@@ -893,8 +978,8 @@ export default function GroupDetailPage() {
                             </strong>
                             {member.user.nickname && <small>@{member.user.nickname}</small>}
                           </div>
-                          <span className={styles.roleBadge}>member</span>
-                          {group.is_creator && (
+                          <span className={styles.roleBadge}>{member.role}</span>
+                          {group.is_creator && member.role !== "creator" && (
                             <button
                               className={styles.removeMemberButton}
                               onClick={() => removeMember(member.membership_id)}
@@ -905,93 +990,93 @@ export default function GroupDetailPage() {
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                <div className={styles.memberSection}>
-                  <h3>Pending Invites</h3>
-                  {pendingInvites.length === 0 ? (
-                    <p className={styles.emptyState}>No pending invites.</p>
-                  ) : (
-                    <div className={styles.memberList}>
-                      {pendingInvites.map((member) => (
-                        <div className={styles.memberRow} key={member.membership_id}>
-                          <div className={styles.memberAvatar}>
-                            {member.user.avatar_path ? (
-                              <img
-                                src={`http://localhost:8080/${member.user.avatar_path}`}
-                                alt={`${member.user.first_name} ${member.user.last_name}`}
-                              />
-                            ) : (
-                              <span>{userInitials(member.user)}</span>
-                            )}
-                          </div>
-                          <div className={styles.memberInfo}>
-                            <strong>
-                              {member.user.first_name} {member.user.last_name}
-                            </strong>
-                            <small>Invited</small>
-                          </div>
-                          {group.is_creator && (
-                            <button
-                              className={styles.subtleDangerButton}
-                              onClick={() => removeMember(member.membership_id)}
-                            >
-                              Cancel Invite
-                            </button>
-                          )}
+                {memberPanel === "pending" && group.is_creator && (
+                  <div className={styles.pendingMemberGrid}>
+                    <section className={styles.memberSection}>
+                      <h3>Pending Invites</h3>
+                      {pendingInvites.length === 0 ? (
+                        <p className={styles.emptyState}>No pending invites.</p>
+                      ) : (
+                        <div className={styles.memberList}>
+                          {pendingInvites.map((member) => (
+                            <div className={styles.memberRow} key={member.membership_id}>
+                              <div className={styles.memberAvatar}>
+                                {member.user.avatar_path ? (
+                                  <img
+                                    src={`http://localhost:8080/${member.user.avatar_path}`}
+                                    alt={`${member.user.first_name} ${member.user.last_name}`}
+                                  />
+                                ) : (
+                                  <span>{userInitials(member.user)}</span>
+                                )}
+                              </div>
+                              <div className={styles.memberInfo}>
+                                <strong>
+                                  {member.user.first_name} {member.user.last_name}
+                                </strong>
+                                <small>Invited</small>
+                              </div>
+                              <button
+                                className={styles.subtleDangerButton}
+                                onClick={() => removeMember(member.membership_id)}
+                              >
+                                Cancel Invite
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {group.is_creator && (
-                  <div className={styles.memberSection}>
-                    <h3>Join Requests</h3>
-                    <div className={styles.requestList}>
-                      {joinRequests.length === 0 && (
-                        <p className={styles.emptyState}>No pending requests.</p>
                       )}
-                      {joinRequests.map((request) => (
-                        <div className={styles.requestItem} key={request.membership_id}>
-                          <div className={styles.memberRow}>
-                            <div className={styles.memberAvatar}>
-                              {request.user.avatar_path ? (
-                                <img
-                                  src={`http://localhost:8080/${request.user.avatar_path}`}
-                                  alt={`${request.user.first_name} ${request.user.last_name}`}
-                                />
-                              ) : (
-                                <span>{userInitials(request.user)}</span>
-                              )}
+                    </section>
+
+                    <section className={styles.memberSection}>
+                      <h3>Join Requests</h3>
+                      <div className={styles.requestList}>
+                        {joinRequests.length === 0 && (
+                          <p className={styles.emptyState}>No pending requests.</p>
+                        )}
+                        {joinRequests.map((request) => (
+                          <div className={styles.requestItem} key={request.membership_id}>
+                            <div className={styles.memberRow}>
+                              <div className={styles.memberAvatar}>
+                                {request.user.avatar_path ? (
+                                  <img
+                                    src={`http://localhost:8080/${request.user.avatar_path}`}
+                                    alt={`${request.user.first_name} ${request.user.last_name}`}
+                                  />
+                                ) : (
+                                  <span>{userInitials(request.user)}</span>
+                                )}
+                              </div>
+                              <div className={styles.memberInfo}>
+                                <strong>
+                                  {request.user.first_name} {request.user.last_name}
+                                </strong>
+                                <small>Requested access</small>
+                              </div>
                             </div>
-                            <div className={styles.memberInfo}>
-                              <strong>
-                                {request.user.first_name} {request.user.last_name}
-                              </strong>
-                              <small>Requested access</small>
+                            <div className={styles.requestActions}>
+                              <button
+                                onClick={() =>
+                                  respondJoinRequest(request.membership_id, true)
+                                }
+                              >
+                                Accept
+                              </button>
+                              <button
+                                onClick={() =>
+                                  respondJoinRequest(request.membership_id, false)
+                                }
+                              >
+                                Reject
+                              </button>
                             </div>
                           </div>
-                          <div className={styles.requestActions}>
-                            <button
-                              onClick={() =>
-                                respondJoinRequest(request.membership_id, true)
-                              }
-                            >
-                              Accept
-                            </button>
-                            <button
-                              onClick={() =>
-                                respondJoinRequest(request.membership_id, false)
-                              }
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    </section>
                   </div>
                 )}
               </section>
@@ -1002,45 +1087,39 @@ export default function GroupDetailPage() {
                 <div className={styles.panelHeader}>
                   <div>
                     <h2>Settings</h2>
-                    <p>Group information, membership status, and creator controls.</p>
+                    <p>Membership status, activity, and creator controls.</p>
                   </div>
                 </div>
 
-                <div className={styles.aboutGrid}>
-                  <section className={styles.aboutCard}>
-                    <h3>Group Information</h3>
+                <div className={styles.settingsStack}>
+                  <section className={styles.settingsCard}>
+                    <h3>Membership info</h3>
                     <dl className={styles.infoList}>
                       <div>
-                        <dt>Name</dt>
-                        <dd>{group.title || "Untitled group"}</dd>
-                      </div>
-                      <div>
-                        <dt>Description</dt>
-                        <dd>{group.description || "No description yet."}</dd>
-                      </div>
-                      <div>
-                        <dt>Creator</dt>
-                        <dd>
-                          {group.creator_first_name} {group.creator_last_name}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Created</dt>
-                        <dd>
-                          {group.created_at
-                            ? new Date(group.created_at).toLocaleDateString()
-                            : "Unknown"}
-                        </dd>
+                        <dt>Your role</dt>
+                        <dd>{group.is_creator ? "Creator" : "Member"}</dd>
                       </div>
                       <div>
                         <dt>Status</dt>
                         <dd>{membershipLabel || "Member"}</dd>
                       </div>
+                      {group.is_creator && pendingInvites.length > 0 && (
+                        <div>
+                          <dt>Pending invites</dt>
+                          <dd>{pendingInvites.length}</dd>
+                        </div>
+                      )}
+                      {group.is_creator && joinRequests.length > 0 && (
+                        <div>
+                          <dt>Join requests</dt>
+                          <dd>{joinRequests.length}</dd>
+                        </div>
+                      )}
                     </dl>
                   </section>
 
-                  <section className={styles.aboutCard}>
-                    <h3>Activity</h3>
+                  <section className={styles.settingsCard}>
+                    <h3>Group activity</h3>
                     <dl className={styles.infoList}>
                       <div>
                         <dt>Posts</dt>
@@ -1054,43 +1133,11 @@ export default function GroupDetailPage() {
                         <dt>Events</dt>
                         <dd>{events.length}</dd>
                       </div>
-                      {group.is_creator && (
-                        <>
-                          <div>
-                            <dt>Pending invites</dt>
-                            <dd>{pendingInvites.length}</dd>
-                          </div>
-                          <div>
-                            <dt>Join requests</dt>
-                            <dd>{joinRequests.length}</dd>
-                          </div>
-                        </>
-                      )}
                     </dl>
                   </section>
 
-                  <section className={styles.aboutCard}>
-                    <h3>Membership</h3>
-                    <dl className={styles.infoList}>
-                      <div>
-                        <dt>Your role</dt>
-                        <dd>{membershipLabel || "Member"}</dd>
-                      </div>
-                      <div>
-                        <dt>Pending invites</dt>
-                        <dd>{pendingInvites.length}</dd>
-                      </div>
-                      <div>
-                        <dt>Join requests</dt>
-                        <dd>{joinRequests.length}</dd>
-                      </div>
-                    </dl>
-                  </section>
-                </div>
-
-                {group.is_creator && (
-                  <div className={styles.settingsGrid}>
-                    <form className={styles.settingsForm} onSubmit={updateGroup}>
+                  {group.is_creator && (
+                    <form className={`${styles.settingsCard} ${styles.settingsForm}`} onSubmit={updateGroup}>
                       <h3>Edit Group</h3>
                       <input
                         value={editTitle}
@@ -1105,8 +1152,35 @@ export default function GroupDetailPage() {
                       {error && <span className={styles.errorText}>{error}</span>}
                       <button type="submit">Save Changes</button>
                     </form>
+                  )}
 
-                    <section className={styles.dangerZone}>
+                  <section className={styles.settingsCard}>
+                    <h3>Leave Group</h3>
+                    {group.is_creator ? (
+                      <p className={styles.settingsHelp}>
+                        Creators cannot leave from here because this project does not
+                        support ownership transfer yet. Delete the group instead if it
+                        should be removed.
+                      </p>
+                    ) : (
+                      <>
+                        <p className={styles.settingsHelp}>
+                          Leaving removes your access to group posts, events, and chat.
+                        </p>
+                        <button
+                          type="button"
+                          className={styles.subtleDangerButton}
+                          onClick={leaveGroup}
+                        >
+                          <LogOut size={16} />
+                          Leave Group
+                        </button>
+                      </>
+                    )}
+                  </section>
+
+                  {group.is_creator && (
+                    <section className={`${styles.settingsCard} ${styles.dangerZone}`}>
                       <h3>Delete Group</h3>
                       <p>
                         Deleting this group removes its posts, events, memberships,
@@ -1123,6 +1197,7 @@ export default function GroupDetailPage() {
                           className={styles.subtleDangerButton}
                           onClick={deleteGroup}
                         >
+                          <Trash2 size={16} />
                           {deleteConfirmOpen ? "Confirm Delete Group" : "Delete Group"}
                         </button>
                         {deleteConfirmOpen && (
@@ -1136,18 +1211,11 @@ export default function GroupDetailPage() {
                         )}
                       </div>
                     </section>
-                  </div>
-                )}
+                  )}
+                </div>
               </section>
             )}
           </main>
-
-          <aside className={styles.sidePanel}>
-            <section className={styles.sidebarCard}>
-              <h2>Group Chat</h2>
-              <GroupChat groupId={groupId} />
-            </section>
-          </aside>
         </div>
       )}
 
@@ -1205,6 +1273,7 @@ export default function GroupDetailPage() {
               </div>
 
               <button type="submit" disabled={!inviteUserId}>
+                <UserPlus size={16} />
                 Send invite
               </button>
             </form>
@@ -1231,17 +1300,26 @@ export default function GroupDetailPage() {
                 onChange={(e) => setEventTitle(e.target.value)}
                 placeholder="Event title"
               />
-              <input
-                type="datetime-local"
-                value={eventTime}
-                onChange={(e) => setEventTime(e.target.value)}
-              />
+              <label className={styles.eventDateField}>
+                <span>
+                  <CalendarDays size={16} />
+                  Date and time
+                </span>
+                <input
+                  type="datetime-local"
+                  value={eventTime}
+                  onChange={(e) => setEventTime(e.target.value)}
+                />
+              </label>
               <textarea
                 value={eventDescription}
                 onChange={(e) => setEventDescription(e.target.value)}
                 placeholder="Description"
               />
-              <button type="submit">Create event</button>
+              <button type="submit">
+                <CalendarPlus size={16} />
+                Create event
+              </button>
             </form>
           </div>
         </div>

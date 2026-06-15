@@ -548,6 +548,26 @@ func GetGroupEventByID(eventID string) (models.GroupEvent, error) {
 	return event, nil
 }
 
+func DeleteGroupEvent(eventID string) error {
+	db := sqlite.GetDB()
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM event_responses WHERE event_id = ?`, eventID); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(`DELETE FROM group_events WHERE id = ?`, eventID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
 func UpsertEventResponse(eventID string, userID int64, response string) (models.EventResponse, error) {
 	db := sqlite.GetDB()
 

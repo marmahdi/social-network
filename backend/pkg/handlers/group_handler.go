@@ -121,6 +121,14 @@ func GroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 
 func EventRouteHandler(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/events/"), "/")
+	if len(parts) == 1 && parts[0] != "" {
+		if r.Method == http.MethodDelete {
+			DeleteGroupEventHandler(w, r, parts[0])
+			return
+		}
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if len(parts) != 2 || parts[0] == "" || parts[1] != "rsvp" {
 		http.NotFound(w, r)
 		return
@@ -646,6 +654,42 @@ func CreateGroupEventHandler(w http.ResponseWriter, r *http.Request, groupID str
 	}
 
 	writeJSON(w, map[string]interface{}{"message": "Event created", "event": event}, http.StatusCreated)
+}
+
+func DeleteGroupEventHandler(w http.ResponseWriter, r *http.Request, eventID string) {
+	user, err := GetUserFromRequest(r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	event, err := repositories.GetGroupEventByID(eventID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "Event not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Failed to load event", http.StatusInternalServerError)
+		return
+	}
+
+	group, err := repositories.GetGroupByID(event.GroupID)
+	if err != nil {
+		http.Error(w, "Group not found", http.StatusNotFound)
+		return
+	}
+
+	if event.CreatorID != user.ID && group.CreatorID != user.ID {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	if err := repositories.DeleteGroupEvent(eventID); err != nil {
+		http.Error(w, "Failed to delete event", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, map[string]string{"message": "Event deleted"}, http.StatusOK)
 }
 
 func RespondGroupEventHandler(w http.ResponseWriter, r *http.Request, eventID string) {

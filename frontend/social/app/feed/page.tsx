@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { formatPostDate, timeLabel } from "../profile/page";
 import styles from "./feed.module.css";
 
@@ -225,7 +226,8 @@ export default function FeedPage() {
                   className={styles.btnDelete}
                   onClick={() => deletePost(post.id)}
                 >
-                  Delete
+                  <Trash2 size={16} />
+                  <span>Delete</span>
                 </button>
               )}
             </div>
