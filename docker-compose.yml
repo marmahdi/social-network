@@ -7,11 +7,11 @@ services:
     ports:
       - "8080:8080"
     environment:
-      # Store DB in a dedicated data volume so it survives rebuilds
       DB_PATH: /data/social-network.db
       MIGRATIONS_PATH: /app/pkg/db/migrations/sqlite
     volumes:
-      - backend-db:/data
+      # Use the same SQLite file as local dev so existing accounts work in Docker
+      - ./backend/social-network.db:/data/social-network.db
       - backend-uploads:/app/uploads
     restart: unless-stopped
 
@@ -32,5 +32,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  backend-db:
   backend-uploads:

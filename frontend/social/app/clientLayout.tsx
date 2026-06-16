@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "@/components/auth/LogoutButton";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import ChatNavBadge from "@/components/chat/ChatNavBadge";
 import styles from "./clientLayout.module.css";
 
 export default function ClientLayout({
@@ -45,6 +46,7 @@ export default function ClientLayout({
                   }`}
                 >
                   {item.name}
+                  {item.path === "/chat" && <ChatNavBadge />}
                 </Link>
               ))}
 

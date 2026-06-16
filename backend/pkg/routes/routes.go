@@ -78,6 +78,9 @@ func Routes(hub *ws.Hub) {
 	// CHAT
 	http.HandleFunc("/api/messages", handlers.GetConversationHandler)
 	http.HandleFunc("/api/messages/contact", handlers.GetChatContactsHandler)
+	http.HandleFunc("/api/messages/overview", handlers.ChatOverviewHandler)
+	http.HandleFunc("/api/messages/read", handlers.MarkMessagesReadHandler)
+	http.HandleFunc("/api/messages/unread-count", handlers.UnreadMessagesCountHandler)
 
 	// WEBSOCKET
 	http.HandleFunc("/ws", handlers.WSHandler)

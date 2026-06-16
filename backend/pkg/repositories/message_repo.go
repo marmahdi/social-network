@@ -89,6 +89,85 @@ func GetConversation(userA, userB int64) ([]models.Message, error) {
 	return msgs, nil
 }
 
+// ChatOverviewItem summarises a DM conversation for the contact list:
+// when the last message happened and how many are still unread for the viewer.
+type ChatOverviewItem struct {
+	UserID      int64     `json:"user_id"`
+	LastMessage time.Time `json:"last_message"`
+	Unread      int       `json:"unread"`
+}
+
+// sqliteTimeLayouts covers the formats go-sqlite3 may store timestamps in.
+// MAX(created_at) loses the column's type affinity, so the driver returns it
+// as a raw string — we parse it here instead of scanning into time.Time.
+var sqliteTimeLayouts = []string{
+	"2006-01-02 15:04:05.999999999-07:00",
+	"2006-01-02T15:04:05.999999999-07:00",
+	"2006-01-02 15:04:05.999999999",
+	"2006-01-02T15:04:05.999999999",
+	"2006-01-02 15:04:05",
+	"2006-01-02T15:04:05",
+	time.RFC3339Nano,
+	time.RFC3339,
+}
+
+func parseSQLiteTime(s string) time.Time {
+	for _, layout := range sqliteTimeLayouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+func GetChatOverview(userID int64) ([]ChatOverviewItem, error) {
+	db := sqlite.GetDB()
+
+	rows, err := db.Query(`
+		SELECT
+			CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS other_id,
+			MAX(created_at) AS last_message,
+			SUM(CASE WHEN recipient_id = ? AND is_read = 0 THEN 1 ELSE 0 END) AS unread
+		FROM messages
+		WHERE group_id IS NULL AND (sender_id = ? OR recipient_id = ?)
+		GROUP BY other_id
+	`, userID, userID, userID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []ChatOverviewItem
+	for rows.Next() {
+		var item ChatOverviewItem
+		var otherID sql.NullInt64
+		var lastMessage sql.NullString
+		if err := rows.Scan(&otherID, &lastMessage, &item.Unread); err != nil {
+			return nil, err
+		}
+		if !otherID.Valid {
+			continue
+		}
+		item.UserID = otherID.Int64
+		if lastMessage.Valid {
+			item.LastMessage = parseSQLiteTime(lastMessage.String)
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+// GetUnreadDMCount returns the total number of unread direct messages for a user.
+func GetUnreadDMCount(userID int64) (int, error) {
+	db := sqlite.GetDB()
+	var count int
+	err := db.QueryRow(`
+		SELECT COUNT(*) FROM messages
+		WHERE group_id IS NULL AND recipient_id = ? AND is_read = 0
+	`, userID).Scan(&count)
+	return count, err
+}
+
 func MarkConversationRead(senderID, recipientID int64) error {
 	db := sqlite.GetDB()
 	_, err := db.Exec(`

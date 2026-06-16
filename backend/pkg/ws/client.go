@@ -51,75 +51,117 @@ func (c *Client) ReadPump() {
 			continue
 		}
 
-		if msg.Type != "chat" {
-			continue
+		switch msg.Type {
+		case "chat":
+			if strings.TrimSpace(msg.Content) == "" {
+				continue
+			}
+			c.handleChat(msg)
+		case "typing":
+			c.handleTyping(msg)
+		}
+	}
+}
+
+// handleChat persists a message (DM or group) and broadcasts it.
+func (c *Client) handleChat(msg WSMessage) {
+	msg.SenderID = c.userID
+	msgID := uuid.New().String()
+	now := time.Now().UTC()
+	msg.ID = msgID
+	msg.CreatedAt = now.Format(time.RFC3339)
+
+	db := sqlite.GetDB()
+
+	if msg.GroupID != "" {
+		// ── GROUP MESSAGE ──────────────────────────────────────────────
+		ok, err := repositories.IsAcceptedGroupMember(msg.GroupID, c.userID)
+		if err != nil || !ok {
+			return
 		}
 
-		if strings.TrimSpace(msg.Content) == "" {
-			continue
+		// Enrich with sender name for display
+		if user, err := repositories.GetUserByID(c.userID); err == nil {
+			msg.SenderFirstName = user.FirstName
+			msg.SenderLastName = user.LastName
+			msg.SenderAvatar = user.AvatarPath
 		}
 
-		msg.SenderID = c.userID
-		msgID := uuid.New().String()
-		now := time.Now().UTC()
-		msg.ID = msgID
-		msg.CreatedAt = now.Format(time.RFC3339)
-
-		db := sqlite.GetDB()
-
-		if msg.GroupID != "" {
-			// ── GROUP MESSAGE ──────────────────────────────────────────────
-			ok, err := repositories.IsAcceptedGroupMember(msg.GroupID, c.userID)
-			if err != nil || !ok {
-				continue
-			}
-
-			// Enrich with sender name for display
-			if user, err := repositories.GetUserByID(c.userID); err == nil {
-				msg.SenderFirstName = user.FirstName
-				msg.SenderLastName = user.LastName
-				msg.SenderAvatar = user.AvatarPath
-			}
-
-			_, dbErr := db.Exec(`
-				INSERT INTO messages (id, sender_id, group_id, content, is_read, created_at)
-				VALUES (?, ?, ?, ?, 0, ?)
-			`, msgID, msg.SenderID, msg.GroupID, msg.Content, now)
-			if dbErr != nil {
-				log.Printf("ws: failed to save group message: %v", dbErr)
-			}
-
-			enriched, err := json.Marshal(msg)
-			if err != nil {
-				continue
-			}
-
-			memberIDs, err := repositories.GetAcceptedGroupMemberIDs(msg.GroupID)
-			if err != nil {
-				continue
-			}
-			c.hub.BroadcastToGroup(memberIDs, enriched)
-
-		} else {
-			// ── DIRECT MESSAGE ─────────────────────────────────────────────
-			if msg.RecipientID == 0 {
-				continue // malformed message — no recipient
-			}
-			_, dbErr := db.Exec(`
-				INSERT INTO messages (id, sender_id, recipient_id, content, is_read, created_at)
-				VALUES (?, ?, ?, ?, 0, ?)
-			`, msgID, msg.SenderID, msg.RecipientID, msg.Content, now)
-			if dbErr != nil {
-				log.Printf("ws: failed to save message: %v", dbErr)
-			}
-
-			enriched, err := json.Marshal(msg)
-			if err != nil {
-				continue
-			}
-
-			c.hub.broadcast <- enriched
+		_, dbErr := db.Exec(`
+			INSERT INTO messages (id, sender_id, group_id, content, is_read, created_at)
+			VALUES (?, ?, ?, ?, 0, ?)
+		`, msgID, msg.SenderID, msg.GroupID, msg.Content, now)
+		if dbErr != nil {
+			log.Printf("ws: failed to save group message: %v", dbErr)
 		}
+
+		enriched, err := json.Marshal(msg)
+		if err != nil {
+			return
+		}
+
+		memberIDs, err := repositories.GetAcceptedGroupMemberIDs(msg.GroupID)
+		if err != nil {
+			return
+		}
+		c.hub.BroadcastToGroup(memberIDs, enriched)
+
+	} else {
+		// ── DIRECT MESSAGE ─────────────────────────────────────────────
+		if msg.RecipientID == 0 {
+			return // malformed message — no recipient
+		}
+		_, dbErr := db.Exec(`
+			INSERT INTO messages (id, sender_id, recipient_id, content, is_read, created_at)
+			VALUES (?, ?, ?, ?, 0, ?)
+		`, msgID, msg.SenderID, msg.RecipientID, msg.Content, now)
+		if dbErr != nil {
+			log.Printf("ws: failed to save message: %v", dbErr)
+		}
+
+		enriched, err := json.Marshal(msg)
+		if err != nil {
+			return
+		}
+
+		c.hub.broadcast <- enriched
+	}
+}
+
+// handleTyping relays a transient "typing" signal. It is never persisted.
+func (c *Client) handleTyping(msg WSMessage) {
+	msg.SenderID = c.userID
+	msg.Content = "" // typing signals carry no content
+
+	if user, err := repositories.GetUserByID(c.userID); err == nil {
+		msg.SenderFirstName = user.FirstName
+		msg.SenderLastName = user.LastName
+	}
+
+	data, err := json.Marshal(msg)
+	if err != nil {
+		return
+	}
+
+	if msg.GroupID != "" {
+		ok, err := repositories.IsAcceptedGroupMember(msg.GroupID, c.userID)
+		if err != nil || !ok {
+			return
+		}
+		memberIDs, err := repositories.GetAcceptedGroupMemberIDs(msg.GroupID)
+		if err != nil {
+			return
+		}
+		// Send to everyone except the typist
+		others := make([]int64, 0, len(memberIDs))
+		for _, id := range memberIDs {
+			if id != c.userID {
+				others = append(others, id)
+			}
+		}
+		c.hub.BroadcastToGroup(others, data)
+	} else if msg.RecipientID != 0 {
+		c.hub.SendToUser(msg.RecipientID, data)
 	}
 }
 

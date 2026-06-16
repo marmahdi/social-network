@@ -44,7 +44,19 @@ type WSPresence = {
   online: boolean;
 };
 
-type WSIncoming = WSChat | WSPresence | WSNewUser | { type: string };
+type WSTyping = {
+  type: "typing";
+  sender_id: number;
+  recipient_id?: number;
+  group_id?: string;
+};
+
+type WSIncoming =
+  | WSChat
+  | WSPresence
+  | WSNewUser
+  | WSTyping
+  | { type: string };
 
 type WSNewUser = {
   type: "new_user";
@@ -54,6 +66,21 @@ type WSNewUser = {
   nickname?: string | null;
   avatar_path?: string | null;
 };
+
+type ChatOverviewItem = {
+  user_id: number;
+  last_message: string;
+  unread: number;
+};
+
+async function fetchOverview(): Promise<ChatOverviewItem[]> {
+  const res = await fetch("http://localhost:8080/api/messages/overview", {
+    credentials: "include",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
 
 async function fetchUsers(): Promise<Contact[]> {
   const res = await fetch("http://localhost:8080/api/users", {
@@ -78,12 +105,15 @@ export default function Chat() {
   // tracks when each contact last sent/received a message so we can sort them
   const [lastActivity, setLastActivity] = useState<Record<number, number>>({});
   const [showEmoji, setShowEmoji] = useState(false);
+  const [peerTyping, setPeerTyping] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const activePeerRef = useRef<Contact | null>(null);
   const meRef = useRef<CurrentUser | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollModeRef = useRef<"instant" | "smooth">("instant");
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingSentRef = useRef(0);
 
   useEffect(() => {
     activePeerRef.current = activePeer;
@@ -121,6 +151,19 @@ export default function Chat() {
 
       const initial = await fetchUsers();
       setContacts(initial);
+
+      // Seed ordering + unread badges from the server so they survive reloads
+      // and reflect messages received while this page was closed.
+      const overview = await fetchOverview();
+      const activityInit: Record<number, number> = {};
+      const unreadInit: Record<number, number> = {};
+      for (const o of overview) {
+        const t = new Date(o.last_message).getTime();
+        if (!Number.isNaN(t)) activityInit[o.user_id] = t;
+        if (o.unread > 0) unreadInit[o.user_id] = o.unread;
+      }
+      setLastActivity(activityInit);
+      setUnread(unreadInit);
 
       const ws = new WebSocket("ws://localhost:8080/ws");
       wsRef.current = ws;
@@ -173,6 +216,21 @@ export default function Chat() {
           return;
         }
 
+        // Typing indicator from the peer in the active conversation
+        if (msg.type === "typing") {
+          const t = msg as WSTyping;
+          if (t.group_id) return; // group typing handled elsewhere
+          const peer = activePeerRef.current;
+          if (!peer || t.sender_id !== peer.id) return;
+
+          setPeerTyping(true);
+          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+          typingTimeoutRef.current = setTimeout(() => {
+            setPeerTyping(false);
+          }, 3000);
+          return;
+        }
+
         if (msg.type !== "chat") return;
         const chat = msg as WSChat;
         // ignore group messages — handled by GroupChat component
@@ -180,6 +238,12 @@ export default function Chat() {
         const peer = activePeerRef.current;
         const currentMe = meRef.current;
         if (!currentMe) return;
+
+        // A real message from the peer means they're no longer typing
+        if (chat.sender_id !== currentMe.id) {
+          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+          setPeerTyping(false);
+        }
 
         const involvesActive =
           peer &&
@@ -208,10 +272,14 @@ export default function Chat() {
                 recipient_id: chat.recipient_id,
                 content: chat.content,
                 created_at: chat.created_at || new Date().toISOString(),
-                // TODO add while typing and if seen !IMPORTANT
               },
             ];
           });
+
+          // Viewing this conversation → mark the incoming message read on the server
+          if (chat.sender_id !== currentMe.id) {
+            markConversationRead(chat.sender_id);
+          }
         } else if (chat.sender_id !== currentMe.id) {
           setUnread((prev) => ({
             ...prev,
@@ -227,20 +295,49 @@ export default function Chat() {
 
     return () => {
       wsRef.current?.close();
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, []);
 
+  // Tell the server a conversation has been read (clears persisted unread)
+  const markConversationRead = (peerId: number) => {
+    fetch("http://localhost:8080/api/messages/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ with: peerId }),
+    }).catch(() => {});
+  };
+
+  // Throttled "I'm typing" signal — at most once every 2s. The receiver
+  // auto-clears after 3s of silence, so no explicit "stopped" event is needed.
+  const notifyTyping = () => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !activePeer) return;
+
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 2000) return;
+    lastTypingSentRef.current = now;
+
+    ws.send(
+      JSON.stringify({ type: "typing", recipient_id: activePeer.id }),
+    );
+  };
 
   const openConversation = async (peer: Contact) => {
     setActivePeer(peer);
     setMessages([]);
+    setPeerTyping(false);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    lastTypingSentRef.current = 0;
 
-    // Clear unread badge for this contact
+    // Clear unread badge for this contact (locally + on the server)
     setUnread((prev) => {
       const next = { ...prev };
       delete next[peer.id];
       return next;
     });
+    markConversationRead(peer.id);
 
     const res = await fetch(
       `http://localhost:8080/api/messages?with=${peer.id}`,
@@ -406,6 +503,17 @@ export default function Chat() {
           <div ref={messagesEndRef} />
         </div>
 
+        {activePeer && peerTyping && (
+          <div className={styles.typingIndicator}>
+            {activePeer.first_name} is typing
+            <span className={styles.typingDots}>
+              <span>.</span>
+              <span>.</span>
+              <span>.</span>
+            </span>
+          </div>
+        )}
+
         {activePeer && (
           <div className={styles.inputRow}>
             <div className={styles.emojiWrap}>
@@ -425,7 +533,10 @@ export default function Chat() {
             </div>
             <input
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                notifyTyping();
+              }}
               onKeyDown={onInputKeyDown}
               placeholder="Type a message…"
               className={styles.input}

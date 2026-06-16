@@ -33,6 +33,16 @@ type WSGroupChat = {
   created_at?: string;
 };
 
+type WSTyping = {
+  type: "typing";
+  group_id?: string;
+  sender_id: number;
+  sender_first_name?: string;
+  sender_last_name?: string;
+};
+
+type TypingUser = { id: number; name: string };
+
 interface Props {
   groupId: string;
 }
@@ -43,11 +53,15 @@ export default function GroupChat({ groupId }: Props) {
   const [input, setInput] = useState("");
   const [wsReady, setWsReady] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const meRef = useRef<Me | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollModeRef = useRef<"instant" | "smooth">("instant");
+  // one auto-expiring timer per typing user
+  const typingTimeoutsRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const lastTypingSentRef = useRef(0);
 
   useEffect(() => {
     meRef.current = me;
@@ -102,9 +116,44 @@ export default function GroupChat({ groupId }: Props) {
           return;
         }
 
+        // Typing signal from another member of this group
+        if (msg.type === "typing") {
+          const t = msg as WSTyping;
+          if (t.group_id !== groupId) return;
+          const currentMe = meRef.current;
+          if (currentMe && t.sender_id === currentMe.id) return;
+
+          const name =
+            `${t.sender_first_name ?? ""} ${t.sender_last_name ?? ""}`.trim() ||
+            "Someone";
+
+          setTypingUsers((prev) =>
+            prev.some((u) => u.id === t.sender_id)
+              ? prev.map((u) => (u.id === t.sender_id ? { ...u, name } : u))
+              : [...prev, { id: t.sender_id, name }],
+          );
+
+          if (typingTimeoutsRef.current[t.sender_id]) {
+            clearTimeout(typingTimeoutsRef.current[t.sender_id]);
+          }
+          typingTimeoutsRef.current[t.sender_id] = setTimeout(() => {
+            setTypingUsers((prev) => prev.filter((u) => u.id !== t.sender_id));
+            delete typingTimeoutsRef.current[t.sender_id];
+          }, 3000);
+          return;
+        }
+
         if (msg.type !== "chat" || msg.group_id !== groupId) return;
 
         const chat = msg as WSGroupChat;
+
+        // A real message means that member stopped typing
+        if (typingTimeoutsRef.current[chat.sender_id]) {
+          clearTimeout(typingTimeoutsRef.current[chat.sender_id]);
+          delete typingTimeoutsRef.current[chat.sender_id];
+        }
+        setTypingUsers((prev) => prev.filter((u) => u.id !== chat.sender_id));
+
         scrollModeRef.current = "smooth";
         setMessages((prev) => {
           if (chat.id && prev.some((m) => m.id === chat.id)) return prev;
@@ -127,11 +176,25 @@ export default function GroupChat({ groupId }: Props) {
 
     init();
 
+    const timeouts = typingTimeoutsRef.current;
     return () => {
       wsRef.current?.close();
       wsRef.current = null;
+      Object.values(timeouts).forEach(clearTimeout);
     };
   }, [groupId]);
+
+  // Throttled "I'm typing" signal — receivers auto-clear after 3s of silence.
+  const notifyTyping = () => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 2000) return;
+    lastTypingSentRef.current = now;
+
+    ws.send(JSON.stringify({ type: "typing", group_id: groupId }));
+  };
 
   const sendMessage = () => {
     const ws = wsRef.current;
@@ -154,6 +217,15 @@ export default function GroupChat({ groupId }: Props) {
       sendMessage();
     }
   };
+
+  const typingLabel =
+    typingUsers.length === 0
+      ? ""
+      : typingUsers.length === 1
+        ? `${typingUsers[0].name} is typing`
+        : typingUsers.length === 2
+          ? `${typingUsers[0].name} and ${typingUsers[1].name} are typing`
+          : "Several people are typing";
 
   return (
     <div className={styles.container}>
@@ -188,6 +260,17 @@ export default function GroupChat({ groupId }: Props) {
         <div ref={messagesEndRef} />
       </div>
 
+      {typingLabel && (
+        <div className={styles.typingIndicator}>
+          {typingLabel}
+          <span className={styles.typingDots}>
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
+          </span>
+        </div>
+      )}
+
       <div className={styles.inputRow}>
         <div className={styles.emojiWrap}>
           <button
@@ -206,7 +289,10 @@ export default function GroupChat({ groupId }: Props) {
         </div>
         <input
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            notifyTyping();
+          }}
           onKeyDown={onKeyDown}
           placeholder="Message the group…"
           className={styles.input}

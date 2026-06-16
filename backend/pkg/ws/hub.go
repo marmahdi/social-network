@@ -24,6 +24,7 @@ type WSMessage struct {
 	SenderFirstName string  `json:"sender_first_name,omitempty"`
 	SenderLastName  string  `json:"sender_last_name,omitempty"`
 	SenderAvatar    *string `json:"sender_avatar,omitempty"`
+	IsTyping        bool    `json:"is_typing,omitempty"`
 }
 
 type PresenceMessage struct {
@@ -95,6 +96,18 @@ func (h *Hub) broadcastPresence(userID int64, online bool) {
 			case client.send <- data:
 			default:
 			}
+		}
+	}
+}
+
+// SendToUser sends a raw payload to every connection belonging to one user
+func (h *Hub) SendToUser(userID int64, data []byte) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for client := range h.clients[userID] {
+		select {
+		case client.send <- data:
+		default:
 		}
 	}
 }
